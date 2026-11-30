@@ -5,8 +5,11 @@ The money flows under the price, read straight from the official publishers that
 Oil-tanker trackers show traders where physical barrels are going before the price reflects it.
 Undercurrent does the same for the money system, using only official, verifiable releases.
 
-The page opens on an **interactive world map** with seven layers. Click any country for everything the
-data says about it; drag to pan, use the buttons, pinch or Ctrl/⌘-scroll to zoom.
+The page opens on **this week's fast data**: Fed liquidity, the Treasury's cash, repo, SOFR against the Fed's
+band, futures positioning and the latest auction, each with an age badge; a panel listing every new release
+and revision since the previous run; and a chart of how old every source is. Below that is an
+**interactive world map** with seven layers, each tab showing its data age. Click any country for everything
+the data says about it; drag to pan, use the buttons, pinch or Ctrl/⌘-scroll to zoom.
 
 | Map layer | What it shows |
 |---|---|
@@ -68,7 +71,7 @@ Python 3.10+, standard library only (plus `openpyxl` to read the GLD spreadsheet
 ```bash
 cd undercurrent
 pip install -r requirements.txt
-python -m undercurrent build          # fetch everything, write dist/snapshot.json and dist/index.html
+python -m undercurrent build          # fetch everything, record history, write dist/index.html (exit 1 if a source failed)
 open dist/index.html                  # self-contained page: data embedded, works offline
 ```
 
@@ -79,16 +82,36 @@ python -m undercurrent build --public            # withhold sources whose terms 
 python -m undercurrent build --only cot,tga_daily  # fetch a subset while debugging
 python -m undercurrent render                    # recompute readings and re-render from dist/snapshot.json (no network)
 python -m undercurrent render --public --to share  # shareable copy with restricted sources stripped
+python -m undercurrent history export 'cot/gold/*' --as-known-on 2026-11-20 --csv gold_cot.csv  # point-in-time data
 python -m pytest -q tests                        # offline tests; fixtures are trimmed real responses
 ```
 
 A full build makes about 100 requests and takes 9 to 10 minutes, almost all of it UN Comtrade's public
 endpoint, which allows one month per request and rate-limits to roughly one request every few seconds.
 
+### History and backtesting
+
+Every build records what is new or revised since earlier runs in `history/` (one small gzipped JSON-lines
+file per run, plus a manifest with each response's SHA-256). Values that merely drop out of a fetch window
+are not treated as deletions. Replaying the files gives every value a publisher has shown for each period
+and when this tool first saw it, so `history export --as-known-on DATE` returns the data exactly as it was
+known on that date: no look-ahead from later revisions. The page's "Since the last run" panel lists new
+releases and revisions. `history ingest SNAPSHOT.json` records an existing snapshot as a run.
+
+### When something breaks
+
+A source that errors, returns nothing, or returns less than half the observations of the previous run
+(usually a format change at the publisher) is marked failed, shown as unavailable on the page, kept out of
+history, and makes `build` exit with status 1. Stale data and disagreeing cross-checks are warnings
+(`dist/health.json`, `dist/health.md`). In GitHub Actions they appear as annotations on the run.
+
 ### Automatic refresh
 
 `.github/workflows/undercurrent.yml` runs the tests on every push that touches this folder, and on
-weekdays (and on demand) runs a live `--public` build and uploads the dashboard as a workflow artifact.
+weekdays (and on demand) runs a live `--public` build. It appends history to the `undercurrent-history`
+branch (created on the first run), uploads the dashboard as a workflow artifact, and opens a GitHub issue
+labelled `undercurrent-health` when a source fails, comments on it while the failure lasts, and closes it
+when everything recovers. GitHub emails you for new issues and comments on your repository by default.
 To publish it on GitHub Pages, enable Pages with *GitHub Actions* as the source and set the repository
 variable `UNDERCURRENT_PAGES=true`. Scheduled runs only fire on the default branch.
 
@@ -146,10 +169,11 @@ undercurrent/
     sources/       one module per publisher
     derive.py      net liquidity, cross-checks, COT percentiles, factual readings
     geo.py         joins every dataset to ISO country codes for the map
+    history.py     point-in-time store: new and revised observations per run, as-known-on export
     build.py       runs every source, writes snapshot.json and the self-contained index.html
   site/index.html  map + dashboard template (the build embeds the snapshot and map geometry into it)
   site/vendor/     map geometry and ISO code table, pinned and hashed
-  tools/           vendor_geo.py regenerates site/vendor
+  tools/           vendor_geo.py regenerates site/vendor; health_issue.py manages the health issue
   tests/           offline tests with trimmed real responses
 ```
 

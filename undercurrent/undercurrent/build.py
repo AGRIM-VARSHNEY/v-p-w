@@ -9,7 +9,7 @@ import traceback
 from datetime import date, timedelta
 from pathlib import Path
 
-from . import __version__, derive, geo
+from . import __version__, derive, geo, history
 from .http import utc_now
 from .model import SOURCES, Dataset
 from .sources import bis, cftc, comtrade, ecb, fed_h41, fiscaldata, imf, nyfed, spdr, tic, worldbank
@@ -49,7 +49,74 @@ def jobs(today: date) -> list[tuple[str, str, callable]]:
     ]
 
 
-def run(only: set[str] | None = None, public: bool = False, log=print) -> dict:
+REFERENCE_ONLY = {"countries"}  # metadata, not a time series: no observation-count checks
+
+
+def integrity(datasets: dict[str, Dataset], prev_manifest: dict | None) -> dict[str, list]:
+    """Read every dataset's observations and turn silent breakage into an error.
+
+    A fetch that succeeds but yields nothing, or far fewer observations than the previous
+    run, usually means the publisher changed its format. That must not pass as success.
+    """
+    obs = {}
+    for ds_id, ds in datasets.items():
+        if ds.status not in ("ok", "stale") or ds_id in REFERENCE_ONLY:
+            continue
+        o = history.observations(ds_id, ds.data)
+        before = ((prev_manifest or {}).get("datasets", {}).get(ds_id) or {}).get("n_obs")
+        if not o:
+            ds.status, ds.error = "error", "Fetched, but no observations could be read; the publisher's format may have changed."
+        elif before and before >= 20 and len(o) < before * 0.5:
+            ds.status, ds.error = "error", (f"Only {len(o)} observations read, down from {before} on the previous run; "
+                                            "the publisher's format may have changed.")
+        else:
+            obs[ds_id] = o
+    return obs
+
+
+def manifest(datasets: dict[str, Dataset], obs: dict[str, list], public: bool) -> dict:
+    return {
+        "generator": f"undercurrent {__version__}",
+        "public_build": public,
+        "datasets": {k: {"status": d.status, "as_of": d.as_of, "n_obs": len(obs.get(k, [])), "error": d.error,
+                         "sha256": [f.sha256 for f in d.fetches]} for k, d in datasets.items()},
+    }
+
+
+def health(datasets: dict[str, Dataset], derived: dict) -> dict:
+    """failed: a source errored. degraded: something is stale or a cross-check disagrees. ok: neither."""
+    errors = [{"id": k, "title": d.title, "error": d.error} for k, d in datasets.items() if d.status == "error"]
+    stale = [{"id": k, "title": d.title, "as_of": d.as_of} for k, d in datasets.items() if d.status == "stale"]
+    checks = []
+    for key in ("check_tga", "check_rrp"):
+        c = derived.get(key)
+        if c and c["dates_compared"] and c["matches_within_tolerance"] < c["dates_compared"]:
+            checks.append({"id": key, "title": c["title"], "agree": c["matches_within_tolerance"], "of": c["dates_compared"],
+                           "max_abs_diff": c["max_abs_diff"]})
+    status = "failed" if errors else "degraded" if stale or checks else "ok"
+    return {"status": status, "errors": errors, "stale": stale, "failed_checks": checks}
+
+
+def health_markdown(h: dict, built_at: str) -> str:
+    lines = [f"**Undercurrent build {built_at}: {h['status']}**", ""]
+    if h["errors"]:
+        lines += ["Sources that failed (nothing is shown in their place):", ""]
+        lines += [f"- `{e['id']}` {e['title']}: {e['error']}" for e in h["errors"]]
+        lines.append("")
+    if h["failed_checks"]:
+        lines += ["Cross-publisher checks that disagree:", ""]
+        lines += [f"- {c['title']}: {c['agree']} of {c['of']} dates agree; largest difference {c['max_abs_diff']}" for c in h["failed_checks"]]
+        lines.append("")
+    if h["stale"]:
+        lines += ["Stale (publisher has not released newer data within the usual window):", ""]
+        lines += [f"- `{s['id']}` {s['title']}: latest {s['as_of']}" for s in h["stale"]]
+        lines.append("")
+    if h["status"] == "ok":
+        lines.append("All sources fetched and current; cross-publisher checks agree.")
+    return "\n".join(lines) + "\n"
+
+
+def run(only: set[str] | None = None, public: bool = False, log=print, history_dir: Path | None = None) -> dict:
     today = date.today()
     datasets: dict[str, Dataset] = {}
     for ds_id, source, thunk in jobs(today):
@@ -73,10 +140,18 @@ def run(only: set[str] | None = None, public: bool = False, log=print) -> dict:
                 traceback.print_exc()
         datasets[ds_id] = ds
 
+    built_at = utc_now()
+    record = history_dir is not None and not only  # partial debug runs are not recorded
+    prev = history.last_run(history_dir) if record else None
+    obs = integrity(datasets, prev)
+    for k in obs.keys() ^ {k for k, d in datasets.items() if d.status in ("ok", "stale") and k not in REFERENCE_ONLY}:
+        log(f"  {k:<20} ERROR  {datasets[k].error}")
+    changes = history.record(history_dir, built_at, obs, manifest(datasets, obs, public)) if record else None
+
     derived, readings, geo_index = _derive(datasets)
     return {
         "generator": f"undercurrent {__version__}",
-        "built_at": utc_now(),
+        "built_at": built_at,
         "build_date": today.isoformat(),
         "public_build": public,
         "principles": [
@@ -91,6 +166,8 @@ def run(only: set[str] | None = None, public: bool = False, log=print) -> dict:
         "derived": derived,
         "readings": readings,
         "geo": geo_index,
+        "changes": changes,
+        "health": health(datasets, derived),
     }
 
 
@@ -115,7 +192,7 @@ def rederive(snapshot: dict) -> dict:
         ds.fetches = [FetchRecord(**f) for f in d["fetches"]]
         datasets[k] = ds
     derived, readings, geo_index = _derive(datasets)
-    return {**snapshot, "derived": derived, "readings": readings, "geo": geo_index}
+    return {**snapshot, "derived": derived, "readings": readings, "geo": geo_index, "health": health(datasets, derived)}
 
 
 def make_public(snapshot: dict) -> dict:
@@ -143,4 +220,7 @@ def write(snapshot: dict, out_dir: Path) -> tuple[Path, Path]:
     html_path = out_dir / "index.html"
     world = WORLD.read_text() if WORLD_PLACEHOLDER in page else ""
     html_path.write_text(page.replace(PLACEHOLDER, embedded).replace(WORLD_PLACEHOLDER, world))
+    if snapshot.get("health"):
+        (out_dir / "health.json").write_text(json.dumps({"built_at": snapshot["built_at"], **snapshot["health"]}, indent=1))
+        (out_dir / "health.md").write_text(health_markdown(snapshot["health"], snapshot["built_at"]))
     return snap_path, html_path

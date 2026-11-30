@@ -184,3 +184,101 @@ def test_geo_joins_by_code_and_lists_what_it_cannot_place():
     assert "Bank for International Settlements (BIS)" in g["unplaced"]["cb_gold"]  # institution, not guessed
     assert g["layers"]["tic"]["KOR"]["chg_bn"] == 2.0
     assert g["unplaced"]["tic_holders"] == ["Atlantis"]
+
+
+# ---------- history ----------
+
+def test_history_records_new_then_only_changes_and_revisions(tmp_path):
+    from undercurrent import history
+
+    run1 = {"tic_holders": [("tic/Japan", "2026-08", 1068.3), ("tic/Japan", "2026-09", 1063.1)]}
+    s1 = history.record(tmp_path, "2026-11-30T09:00:00Z", run1, {"datasets": {"tic_holders": {"status": "ok", "n_obs": 2}}})
+    assert s1["first_run"] and s1["datasets"][0]["new"] == 2
+
+    # Next run: September revised, October published, August unchanged.
+    run2 = {"tic_holders": [("tic/Japan", "2026-08", 1068.3), ("tic/Japan", "2026-09", 1065.0), ("tic/Japan", "2026-10", 1070.0)]}
+    s2 = history.record(tmp_path, "2026-12-01T09:00:00Z", run2, {"datasets": {"tic_holders": {"status": "ok", "n_obs": 3}}})
+    d = s2["datasets"][0]
+    assert not s2["first_run"] and s2["previous_run"] == "2026-11-30T09:00:00Z"
+    assert d["new"] == 1 and d["new_periods"] == ["2026-10"]
+    assert d["revised"] == 1 and d["revisions"][0] == {"s": "tic/Japan", "p": "2026-09", "v": 1065.0, "prev": 1063.1}
+
+    # Point in time: on 30 Nov the September value was 1063.1 and October did not exist yet.
+    csv_before = history.export(tmp_path, "tic/*", as_known_on="2026-11-30")
+    assert "2026-09,1063.1" in csv_before and "2026-10" not in csv_before
+    csv_after = history.export(tmp_path, "tic/*")
+    assert "2026-09,1065.0,2026-11-30T090000Z,2" in csv_after
+
+
+def test_history_ignores_values_falling_out_of_the_fetch_window(tmp_path):
+    from undercurrent import history
+
+    history.record(tmp_path, "2026-11-30T09:00:00Z", {"x": [("s", "2026-01", 1.0), ("s", "2026-02", 2.0)]}, {"datasets": {}})
+    s = history.record(tmp_path, "2026-12-07T09:00:00Z", {"x": [("s", "2026-02", 2.0)]}, {"datasets": {}})
+    assert s["datasets"] == []  # 2026-01 dropping out of the window is not a change
+
+
+def test_observations_cover_every_time_series_dataset():
+    from undercurrent import history
+
+    o = history.observations("fed_balance_sheet", {"series": {"reserves": {"points": [["2026-11-25", 2928659.0]]}}})
+    assert o == [("h41/reserves", "2026-11-25", 2928659.0)]
+    assert history.observations("countries", {"countries": {"USA": {}}}) == []
+
+
+# ---------- loud failures ----------
+
+def test_integrity_turns_empty_or_collapsed_data_into_errors():
+    from undercurrent.build import integrity
+
+    empty = ds(id="tga_daily", source="fiscaldata", data={"points": []})
+    shrunk = ds(id="target2", source="ecb", data={"series": {"DE": {"points": [["2026-09", 1.0]]}}})
+    fine = ds(id="srf", source="nyfed", data={"points": [["2026-11-27", 1.0]], "min_bid_rate": []})
+    prev = {"datasets": {"target2": {"n_obs": 2600}, "srf": {"n_obs": 1}}}
+    obs = integrity({"tga_daily": empty, "target2": shrunk, "srf": fine}, prev)
+    assert empty.status == "error" and "no observations" in empty.error
+    assert shrunk.status == "error" and "down from 2600" in shrunk.error
+    assert fine.status == "ok" and set(obs) == {"srf"}
+
+
+def test_health_status_and_exit_rules():
+    from undercurrent.build import health
+
+    ok = ds(id="a", source="nyfed", status="ok")
+    stale = ds(id="b", source="fiscaldata", status="stale", as_of="2026-10-08")
+    bad = ds(id="c", source="imf", status="error", error="HTTP 500")
+    assert health({"a": ok}, {})["status"] == "ok"
+    assert health({"a": ok, "b": stale}, {})["status"] == "degraded"
+    assert health({"a": ok, "b": stale, "c": bad}, {})["status"] == "failed"
+    mismatch = {"check_tga": {"title": "t", "dates_compared": 5, "matches_within_tolerance": 4, "max_abs_diff": 3.0}}
+    assert health({"a": ok}, mismatch)["status"] == "degraded"
+
+
+def test_health_issue_decisions():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("hi", Path(__file__).parent.parent / "tools" / "health_issue.py")
+    hi = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(hi)
+    assert hi.decide("failed", False) == "open" and hi.decide("failed", True) == "comment"
+    assert hi.decide("degraded", False) == "none" and hi.decide("degraded", True) == "comment"
+    assert hi.decide("ok", True) == "close" and hi.decide("ok", False) == "none"
+
+
+def test_build_command_exits_nonzero_when_a_source_failed(tmp_path, monkeypatch):
+    import sys as _sys
+
+    import undercurrent.__main__ as cli
+
+    def fake_run(status):
+        return lambda **kw: {"health": {"status": status, "errors": [{"id": "x", "title": "x", "error": "boom"}] if status == "failed" else [],
+                                        "stale": [], "failed_checks": []}, "changes": None, "built_at": "2026-11-30T00:00:00Z"}
+
+    monkeypatch.setattr(cli, "write", lambda snap, out: (tmp_path / "s.json", tmp_path / "i.html"))
+    for status, expected in (("failed", 1), ("degraded", 0), ("ok", 0)):
+        monkeypatch.setattr(cli, "run", fake_run(status))
+        monkeypatch.setattr(_sys, "argv", ["undercurrent", "build", "--no-history", "--out", str(tmp_path)])
+        assert cli.main() == expected, status
+    monkeypatch.setattr(cli, "run", fake_run("failed"))
+    monkeypatch.setattr(_sys, "argv", ["undercurrent", "build", "--no-history", "--allow-errors", "--out", str(tmp_path)])
+    assert cli.main() == 0

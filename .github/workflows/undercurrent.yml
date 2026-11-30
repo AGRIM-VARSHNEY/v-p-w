@@ -27,16 +27,55 @@ jobs:
     if: github.event_name != 'push'
     needs: test
     runs-on: ubuntu-latest
+    concurrency: undercurrent-history   # one run at a time appends to history
+    permissions:
+      contents: write   # push the undercurrent-history branch
+      issues: write     # open / update / close the health issue
     defaults: { run: { working-directory: undercurrent } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install -r requirements.txt
+
+      # History lives on its own branch so daily data never touches the code branch.
+      - name: Check out the history branch
+        working-directory: .
+        run: |
+          if git ls-remote --exit-code --heads origin undercurrent-history >/dev/null; then
+            git fetch --depth=1 origin undercurrent-history
+            git worktree add -B undercurrent-history undercurrent-history FETCH_HEAD
+          else
+            git worktree add --orphan -b undercurrent-history undercurrent-history
+          fi
+
+      # Exits 1 if any source failed; later steps still run (if: always()) and the job ends red.
       # --public withholds sources whose terms forbid redistribution (currently SPDR GLD).
-      - run: python -m undercurrent build --public --out dist
+      - name: Build
+        run: python -m undercurrent build --public --out dist --history ../undercurrent-history/history
+
+      - name: Save history
+        if: always()
+        working-directory: undercurrent-history
+        run: |
+          if [ -d history ] && [ -n "$(git status --porcelain)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add history
+            git commit -q -m "Undercurrent history $(date -u +%Y-%m-%dT%H:%MZ)"
+            git push -q origin HEAD:undercurrent-history
+          fi
+
+      - name: Open, update or close the health issue
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python tools/health_issue.py dist/health.json
+
       - uses: actions/upload-artifact@v4
+        if: always()
         with: { name: undercurrent-dashboard, path: undercurrent/dist }
+
       - if: vars.UNDERCURRENT_PAGES == 'true'
         uses: actions/upload-pages-artifact@v3
         with: { path: undercurrent/dist }

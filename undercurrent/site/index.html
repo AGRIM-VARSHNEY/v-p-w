@@ -104,11 +104,41 @@ footer{font-size:13px;color:var(--ink2)}
 :root{--land:#fbfbf2;--border:#cdbfa8;--landdim:#eef0e6;--seaedge:#9fcfdf}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--land:#1d3a47;--border:#36596a;--landdim:#183240;--seaedge:#1a4252}}
 :root[data-theme=dark]{--land:#1d3a47;--border:#36596a;--landdim:#183240;--seaedge:#1a4252}
-.mapband{background:var(--sea);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 18px);padding-bottom:22px;padding-left:max(2.5vw,16px,env(safe-area-inset-left,0px));padding-right:max(2.5vw,16px,env(safe-area-inset-right,0px))}
+.mapband{background:var(--sea);padding-top:22px;padding-bottom:22px;padding-left:max(2.5vw,16px,env(safe-area-inset-left,0px));padding-right:max(2.5vw,16px,env(safe-area-inset-right,0px))}
 .mapwrap{max-width:1480px}
 .maptop{display:flex;justify-content:space-between;align-items:baseline;gap:8px 20px;flex-wrap:wrap}
 .maptop .meta{margin:0}
-.mapband h1{font-size:clamp(22px,2.7vw,34px);margin:10px 0 14px;max-width:30em;min-height:1.1em}
+.maphead{font-size:clamp(20px,2.4vw,30px);font-weight:800;line-height:1.1;letter-spacing:-.02em;margin:0 0 12px;max-width:34em;min-height:1.1em}
+.freshband{background:var(--bg);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 18px);padding-bottom:22px;padding-left:max(2.5vw,16px,env(safe-area-inset-left,0px));padding-right:max(2.5vw,16px,env(safe-area-inset-right,0px));border-bottom:1px solid var(--rule)}
+.freshband h1{font-size:clamp(24px,3vw,38px);margin:12px 0 16px;max-width:32em}
+.freshgrid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:14px;align-items:start}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:10px}
+.tile{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:11px 13px;display:flex;flex-direction:column;gap:1px}
+.tile .l{font-size:13px;color:var(--ink2);display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.tile .v{font-weight:800;font-size:clamp(21px,2vw,26px);letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tile .c{font-size:13px;color:var(--ink2);line-height:1.35}
+.age{display:inline-block;font-size:11.5px;font-weight:700;padding:1px 7px;border-radius:10px;white-space:nowrap;line-height:1.5}
+.age.fresh{background:color-mix(in srgb,var(--s2) 16%,transparent);color:var(--s2)}
+.age.recent{background:color-mix(in srgb,var(--mute) 30%,transparent);color:var(--ink2)}
+.age.lag{background:var(--warnbg);color:var(--warn)}
+.age.old{background:color-mix(in srgb,var(--s3) 20%,transparent);color:var(--s3)}
+.age.na{background:var(--badbg);color:var(--bad)}
+.ladder h2,.changes h2{font-size:17px;font-weight:800;letter-spacing:-.01em;margin:0 0 2px}
+.ladder .note{margin-bottom:8px}
+.lrow{display:grid;grid-template-columns:minmax(0,1fr) 72px 62px;gap:8px;align-items:center;font-size:13px;padding:3px 0;border-top:1px solid var(--rule)}
+.lrow .bar{height:8px;border-radius:4px;background:color-mix(in srgb,var(--rule) 60%,transparent);position:relative;overflow:hidden}
+.lrow .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px}
+.lrow .age{justify-self:end}
+.changes{margin-top:12px;background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:13px 16px}
+.chlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:6px 26px;font-size:14px;margin:8px 0 0;padding:0;list-style:none}
+.chlist li{padding-left:12px;border-left:3px solid var(--s2)}
+.chlist li.rev{border-color:var(--s3)}.chlist li.bad{border-color:var(--bad)}
+.tabs .age{margin-left:6px;font-size:11px}
+.tabs button[aria-selected=true] .age{background:color-mix(in srgb,var(--bg) 25%,transparent);color:var(--bg)}
+#map .bub.old{fill-opacity:.25}
+#map .arc.old{opacity:.32;stroke-dasharray:5 4}
+@media (min-width:1001px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:1000px){.freshgrid{grid-template-columns:minmax(0,1fr)}}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
 .tabs button{font:600 14px Overpass,system-ui,sans-serif;border:1px solid var(--seaedge);background:color-mix(in srgb,var(--panel) 55%,transparent);color:var(--ink);border-radius:20px;padding:8px 14px;min-height:40px;cursor:pointer}
 .tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -158,13 +188,25 @@ footer{font-size:13px;color:var(--ink2)}
 </style>
 </head>
 <body>
-<header class="mapband" id="top">
+<header class="freshband" id="top">
   <div class="wrap mapwrap">
     <div class="maptop">
       <div class="brand"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M1 8c3-3 6-3 10 0s7 3 10 0M1 14c3-3 6-3 10 0s7 3 10 0" fill="none" stroke="var(--s1)" stroke-width="2.4" stroke-linecap="round"/></svg>Undercurrent</div>
       <p class="meta" id="buildmeta"></p>
     </div>
-    <h1 id="headline">The money flows under the price</h1>
+    <h1 id="freshhead">What moved this week</h1>
+    <div class="freshgrid">
+      <div class="freshleft">
+        <div class="tiles" id="tiles"></div>
+        <div class="changes" id="changes"></div>
+      </div>
+      <aside class="panel ladder" id="ladder" aria-label="How old each source is"></aside>
+    </div>
+  </div>
+</header>
+<section class="mapband" id="worldmap" aria-label="World map">
+  <div class="wrap mapwrap">
+    <h2 class="maphead" id="headline">The money flows under the price</h2>
     <div class="tabs" role="tablist" aria-label="Map layers" id="tabs"></div>
     <div class="stage">
       <div class="mapbox" id="mapbox">
@@ -176,9 +218,9 @@ footer{font-size:13px;color:var(--ink2)}
       <section class="countrypanel" id="country" aria-label="Selected country"></section>
     </div>
   </div>
-</header>
+</section>
 <nav class="toc" aria-label="Sections"><div class="wrap">
-  <a href="#top">Map</a><a href="#readings">Readings</a><a href="#plumbing">Dollar plumbing</a><a href="#debt">Who buys U.S. debt</a><a href="#gold">Gold</a><a href="#lending">Lending to countries</a><a href="#euro">Euro-area flows</a><a href="#positioning">Positioning</a><a href="#sources">Sources &amp; checks</a>
+  <a href="#top">This week</a><a href="#worldmap">Map</a><a href="#readings">Readings</a><a href="#plumbing">Dollar plumbing</a><a href="#debt">Who buys U.S. debt</a><a href="#gold">Gold</a><a href="#lending">Lending to countries</a><a href="#euro">Euro-area flows</a><a href="#positioning">Positioning</a><a href="#sources">Sources &amp; checks</a>
 </div></nav>
 <main>
 <section class="band" id="readings"><div class="wrap">
@@ -190,7 +232,6 @@ footer{font-size:13px;color:var(--ink2)}
 <section class="band" id="plumbing"><div class="wrap">
   <h2>Where the dollars sit</h2>
   <p class="sub" id="plumb-finding">The Fed's balance sheet, the Treasury's cash account and the overnight facilities that move money between them.</p>
-  <div class="kpis" id="kpis"></div>
   <div class="hero">
     <div class="panel" id="p-netliq"></div>
     <div class="panel" id="p-corridor"></div>
@@ -298,6 +339,12 @@ const D = S.datasets, X = S.derived;
 const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const t = s => { const p = s.length === 7 ? s + '-15' : s.length === 4 ? s + '-07-01' : s.includes('-Q') ? `${s.slice(0,4)}-${String(+s.slice(-1)*3-1).padStart(2,'0')}-15` : s; return Date.parse(p + 'T00:00:00Z'); };
 const day = s => { if (!s) return '—'; if (s.includes('-Q') || s.startsWith('FY')) return s; if (s.length === 7) return `${MON[+s.slice(5,7)-1]} ${s.slice(0,4)}`; if (s.length !== 10) return s; return `${+s.slice(8)} ${MON[+s.slice(5,7)-1]} ${s.slice(0,4)}`; };
+const periodEnd = s => { if (!s) return null; s = String(s); if (s.startsWith('FY')) return Date.UTC(+s.slice(2), 5, 30); if (s.includes('-Q')) return Date.UTC(+s.slice(0, 4), +s.slice(-1) * 3, 0); if (s.length === 7) return Date.UTC(+s.slice(0, 4), +s.slice(5, 7), 0); if (s.length === 4) return Date.UTC(+s, 11, 31); const t = Date.parse(s.slice(0, 10) + 'T00:00:00Z'); return isNaN(t) ? null : t; };
+const BUILT = Date.parse(S.build_date + 'T00:00:00Z');
+const inProgress = s => { const e = periodEnd(s); return e != null && e > BUILT; };
+const ageDays = s => { const e = periodEnd(s); return e == null ? null : Math.max(0, Math.round((BUILT - e) / 864e5)); };
+const ageTxt = d => d == null ? '—' : d < 1 ? 'today' : d < 14 ? `${d} day${d === 1 ? '' : 's'}` : d < 60 ? `${Math.round(d / 7)} wk` : d < 365 ? `${Math.round(d / 30.44)} mo` : `${(d / 365.25).toFixed(1)} yr`;
+const ageCls = d => d == null ? 'na' : d <= 7 ? 'fresh' : d <= 45 ? 'recent' : d <= 120 ? 'lag' : 'old';
 const sign = v => v > 0 ? '+' : v < 0 ? '−' : '';
 const big = (v, unit = 1) => { if (v == null || isNaN(v)) return '—'; const x = Math.abs(v * unit); const s = x >= 1e12 ? (x/1e12).toFixed(2)+'tn' : x >= 1e9 ? (x/1e9).toFixed(1)+'bn' : x >= 1e6 ? (x/1e6).toFixed(0)+'m' : x >= 1e3 ? (x/1e3).toFixed(0)+'k' : x.toFixed(0); return (v < 0 ? '−' : '') + '$' + s; };
 const usdM = v => big(v, 1e6);
@@ -471,7 +518,7 @@ panel('mapbox', box => {
       const arcs = [];
       sel.forEach(imp => O[imp].partners.slice(0, all ? 5 : 20).forEach(p => {
         const share = pct(p.usd, O[imp].world_usd);
-        arcs.push({from: p.iso3, to: imp, v: all ? p.usd / O[imp].world_usd : p.usd, iso: p.iso3, tip: `${nm(p.iso3)} → ${esc(nm(imp))}<br><b>${big(p.usd)}</b>${share != null ? ` · ${share}% of its crude imports` : ''}${p.kg ? `<br>${num(p.kg / 1e9, 2)} Mt${p.kg_est ? ' (est.)' : ''}` : ''}<br>${esc(O[imp].frequency === 'annual' ? O[imp].period + ' (annual)' : day(O[imp].period))}${p.usd_prev ? ` · year earlier ${big(p.usd_prev)}` : ''}`});
+        arcs.push({from: p.iso3, to: imp, v: all ? p.usd / O[imp].world_usd : p.usd, iso: p.iso3, cls: all && O[imp].frequency === 'annual' ? 'old' : '', tip: `${nm(p.iso3)} → ${esc(nm(imp))}<br><b>${big(p.usd)}</b>${share != null ? ` · ${share}% of its crude imports` : ''}${p.kg ? `<br>${num(p.kg / 1e9, 2)} Mt${p.kg_est ? ' (est.)' : ''}` : ''}<br>${esc(O[imp].frequency === 'annual' ? O[imp].period + ' (annual)' : day(O[imp].period))}${p.usd_prev ? ` · year earlier ${big(p.usd_prev)}` : ''}`});
       }));
       const tops = {}; imps.forEach(imp => { const p = O[imp].partners[0]; if (p) (tops[p.iso3] = tops[p.iso3] || []).push(nm(imp)); });
       const finding = all ? 'Top crude supplier by importer: ' + Object.entries(tops).map(([o, l]) => `${nm(o)} for ${l.join(' and ')}`).join('; ') : (() => { const o = O[sel[0]], p = o.partners[0]; return `${nm(sel[0])} imported ${big(o.world_usd)} of crude in ${o.frequency === 'annual' ? o.period : day(o.period)}; ${pct(p.usd, o.world_usd)}% came from ${nm(p.iso3)}`; })();
@@ -481,7 +528,7 @@ panel('mapbox', box => {
         hubs: sel, labels: sel.concat(Object.keys(tops)),
         fill: Object.fromEntries(arcs.map(a => [a.iso, tint(a.iso, 22)]).concat(sel.map(i => [i, 'color-mix(in srgb, var(--ink) 18%, var(--land))']))),
         valueFor: iso => { const o = O[iso]; if (o) return `imported ${big(o.world_usd)} (${lab(iso)})`; const t = sel.map(i => { const p = O[i].partners.find(q => q.iso3 === iso); return p ? `${big(p.usd)} to ${nm(i)}` : ''; }).filter(Boolean); return t.length ? t.join(', ') : null; },
-        legend: `<h2>Crude oil</h2><p>Customs records of crude (HS 2709) arriving in the largest importers. ${all ? 'Line width is each origin\'s share of that importer\'s crude imports, so monthly and annual figures are comparable.' : 'Line width is customs value.'}</p>${seg('oilImp', [['all', 'All importers']].concat(imps.map(i => [i, nm(i)])))}${tbl}<p class="small" style="margin-top:8px">China reports crude imports to UN Comtrade only annually, and Korea's monthly data runs about a year behind, so those two are shown as calendar-year totals. Lines join the countries in each record; they are not shipping routes.</p>` + srcLine(['oil_trade'])
+        legend: `<h2>Crude oil</h2><p>Customs records of crude (HS 2709) arriving in the largest importers. ${all ? 'Line width is each origin\'s share of that importer\'s crude imports, so monthly and annual figures are comparable.' : 'Line width is customs value.'}</p>${seg('oilImp', [['all', 'All importers']].concat(imps.map(i => [i, nm(i)])))}${tbl}<p class="small" style="margin-top:8px">China reports crude imports to UN Comtrade only annually, and Korea's monthly data runs about a year behind, so those two are shown as calendar-year totals${all ? ', drawn faded and dashed' : ''}. Lines join the countries in each record; they are not shipping routes.</p>` + srcLine(['oil_trade'])
       };
     }},
     cbgold: {tab: 'Central-bank gold', build() {
@@ -490,13 +537,14 @@ panel('mapbox', box => {
       const bySize = st.cbSize === 'holdings';
       const adds = rows.filter(r => r.chg_12m != null).sort((a, b) => b.chg_12m - a.chg_12m);
       const inst = D.cb_gold.data.entities.filter(e => (G.unplaced.cb_gold || []).includes(e.name) && e.value > 0);
+      const newest = Math.min(...rows.map(r => ageDays(r.as_of)));
       return {
         title: 'Central-bank gold', defaultSel: adds[0]?.iso,
         finding: `${adds.slice(0, 3).map(r => nm(r.iso)).join(', ')} added the most gold to official reserves over their last 12 reported months`,
-        arcs: [], bubbles: rows.filter(r => bySize ? r.tonnes > 0 : r.chg_12m).map(r => ({iso: r.iso, v: bySize ? r.tonnes : r.chg_12m, cls: sign3(r.chg_12m), tip: `<b>${nm(r.iso)}</b><br>${num(r.tonnes, 1)} t · ${r.chg_12m != null ? chg(r.chg_12m, x => num(x, 1)) + ' t in 12 months' : 'no 12-month comparison'}<br>${esc(day(r.as_of))}`})),
+        arcs: [], bubbles: rows.filter(r => bySize ? r.tonnes > 0 : r.chg_12m).map(r => ({iso: r.iso, v: bySize ? r.tonnes : r.chg_12m, cls: sign3(r.chg_12m) + (ageDays(r.as_of) - newest > 92 ? ' old' : ''), tip: `<b>${nm(r.iso)}</b><br>${num(r.tonnes, 1)} t · ${r.chg_12m != null ? chg(r.chg_12m, x => num(x, 1)) + ' t in 12 months' : 'no 12-month comparison'}<br>${esc(day(r.as_of))}`})),
         labels: adds.slice(0, 4).map(r => r.iso).concat(rows.sort((a, b) => b.tonnes - a.tonnes).slice(0, 3).map(r => r.iso)),
         valueFor: iso => C[iso] ? `${num(C[iso].tonnes, 1)} t, ${C[iso].chg_12m != null ? chg(C[iso].chg_12m, x => num(x, 1)) + ' t in 12m' : 'no 12-month comparison'}` : null,
-        legend: `<h2>Central-bank gold</h2><p>Gold held by each central bank, as reported to the IMF. Each reports on its own schedule.</p>${seg('cbSize', [['holdings', 'Size: holdings'], ['change', 'Size: 12-month change']])}<div class="key"><span><i style="background:var(--s2)"></i>Added</span><span><i style="background:var(--s3)"></i>Reduced</span><span><i style="background:var(--mute)"></i>Unchanged or no comparison</span></div>` +
+        legend: `<h2>Central-bank gold</h2><p>Gold held by each central bank, as reported to the IMF. Each reports on its own schedule.</p>${seg('cbSize', [['holdings', 'Size: holdings'], ['change', 'Size: 12-month change']])}<div class="key"><span><i style="background:var(--s2)"></i>Added</span><span><i style="background:var(--s3)"></i>Reduced</span><span><i style="background:var(--mute)"></i>Unchanged or no comparison</span><span><i style="background:var(--s2);opacity:.3"></i>Faded: last report 3+ months behind the newest</span></div>` +
           bars(adds.slice(0, 6).concat(adds.slice(-3).filter(r => r.chg_12m < 0)).map(r => ({n: nm(r.iso), v: r.chg_12m, s: day(r.as_of)})), v => (v > 0 ? '+' : v < 0 ? '−' : '') + num(Math.abs(v), 1) + ' t', {diverge: true}) +
           (inst.length ? `<p class="small" style="margin-top:8px">Institutions, not on the map: ${inst.map(e => `${esc(e.name)} ${num(e.value, 0)} t${e.chg_12m != null ? ` (${chg(e.chg_12m, x => num(x, 1))} t)` : ''}`).join('; ')}.</p>` : '') + srcLine(['cb_gold'])
       };
@@ -526,7 +574,8 @@ panel('mapbox', box => {
       let r = {}, list = '';
       if (mode === 'imf') {
         rows.sort((a, b) => b.usd - a.usd);
-        r = {finding: `${nm(rows[0].iso)} owes the IMF ${big(rows[0].usd)}, more than any other member; ${nm(rows[1].iso)} is next at ${big(rows[1].usd)}`, bubbles: rows.map(x => ({iso: x.iso, v: x.usd, cls: sign3(x.sdr_chg_12m), tip: `<b>${nm(x.iso)}</b><br>Owes the IMF ${big(x.usd)}<br>${x.sdr_chg_12m != null ? chg(x.sdr_chg_12m / 1e9, v => 'SDR ' + v.toFixed(2) + 'bn') + ' in 12 months' : ''} · ${esc(day(x.as_of))}`})),
+        const newest = Math.min(...rows.map(x => ageDays(x.as_of)));
+        r = {finding: `${nm(rows[0].iso)} owes the IMF ${big(rows[0].usd)}, more than any other member; ${nm(rows[1].iso)} is next at ${big(rows[1].usd)}`, bubbles: rows.map(x => ({iso: x.iso, v: x.usd, cls: sign3(x.sdr_chg_12m) + (ageDays(x.as_of) - newest > 92 ? ' old' : ''), tip: `<b>${nm(x.iso)}</b><br>Owes the IMF ${big(x.usd)}<br>${x.sdr_chg_12m != null ? chg(x.sdr_chg_12m / 1e9, v => 'SDR ' + v.toFixed(2) + 'bn') + ' in 12 months' : ''} · ${esc(day(x.as_of))}`})),
           key: '<div class="key"><span><i style="background:var(--s2)"></i>Owes more than a year ago</span><span><i style="background:var(--s3)"></i>Owes less</span></div>', note: 'IMF credit and loans outstanding, USD. Colour compares with 12 months earlier in SDR, so exchange-rate moves are not counted as lending.'};
         list = bars(rows.slice(0, 8).map(x => ({n: nm(x.iso), v: x.usd})), big);
       } else if (mode === 'wb') {
@@ -581,6 +630,20 @@ panel('mapbox', box => {
       };
     }},
   };
+
+  /* ---- data age per layer (the map mixes publishers with very different lags) ---- */
+  const LAYER_PERIODS = {
+    gold: () => [Ly.swiss_exports?.months?.at(-1), Ly.india_imports?.months?.at(-1)],
+    oil: () => Object.values(Ly.oil || {}).map(o => o.period),
+    cbgold: () => Object.values(Ly.cb_gold || {}).map(e => e.as_of),
+    tic: () => Object.values(Ly.tic || {}).map(e => e.as_of),
+    lending: () => [...Object.values(Ly.imf_credit || {}).map(e => e.as_of), ...Object.values(Ly.wb_signed || {}).map(e => e.as_of)],
+    bis: () => Object.values(Ly.bis || {}).map(e => e.quarter),
+    target: () => Object.values(Ly.target2 || {}).map(e => e.as_of),
+  };
+  const layerAge = k => { const a = (LAYER_PERIODS[k]?.() || []).filter(Boolean).map(ageDays).filter(x => x != null); return a.length ? {min: Math.min(...a), max: Math.max(...a)} : null; };
+  const ageRange = r => !r ? '' : (ageTxt(r.min) === ageTxt(r.max) ? ageTxt(r.max) : `${ageTxt(r.min)} to ${ageTxt(r.max)}`);
+  const agePill = r => r ? `<span class="age ${ageCls(r.max)}">${esc(ageRange(r))}</span>` : '';
 
   /* ---- country panel: everything the page knows about one country ---- */
   function facts(iso) {
@@ -650,7 +713,8 @@ panel('mapbox', box => {
   function render(keep) {
     cur = LAYERS[st.layer].build();
     $('headline').textContent = cur.finding;
-    $('legend').innerHTML = cur.legend;
+    const la = layerAge(st.layer);
+    $('legend').innerHTML = la ? cur.legend.replace('</h2>', `</h2><p class="small" style="margin-bottom:6px">Data age ${agePill(la)}${la.max - la.min > 92 ? ' · rows differ in age; hover for each one' : ''}</p>`) : cur.legend;
     $('legend').querySelectorAll('[data-seg]').forEach(btn => btn.onclick = () => { st[btn.dataset.seg] = btn.dataset.v; if (btn.dataset.seg === 'oilImp') st.sel = null; render(); });
     cur.after?.();
     if (!keep) st.sel = cur.defaultSel || st.sel;
@@ -659,7 +723,7 @@ panel('mapbox', box => {
     $('tabs').querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.layer === st.layer)));
     drawOverlay();
   }
-  $('tabs').innerHTML = Object.entries(LAYERS).map(([k, l]) => `<button type="button" role="tab" data-layer="${k}" aria-selected="${k === st.layer}">${esc(l.tab)}</button>`).join('');
+  $('tabs').innerHTML = Object.entries(LAYERS).map(([k, l]) => `<button type="button" role="tab" data-layer="${k}" aria-selected="${k === st.layer}" title="Data age: ${esc(ageRange(layerAge(k)))}">${esc(l.tab)}${agePill(layerAge(k))}</button>`).join('');
   $('tabs').querySelectorAll('button').forEach(b => b.onclick = () => { st.layer = b.dataset.layer; st.sel = null; view.z = 1; view.px = view.py = 0; render(); if (cur.fit) fitTo(...cur.fit); else place(); });
 
   /* ---- interaction: drag to pan, pinch / ctrl+wheel / buttons to zoom, tap to select ---- */
@@ -705,23 +769,66 @@ panel('mapbox', box => {
 });
 
 /* ================= header ================= */
-panel('kpis', el => {
-  const k = [];
+/* ================= this week: fresh data first ================= */
+const LADDER = {tga_daily: 'Treasury cash', on_rrp: 'Reverse repo', srf: 'Standing repo', sofr: 'SOFR', effr: 'Fed funds rate',
+  fed_balance_sheet: 'Fed balance sheet', cot: 'Futures positioning', coupon_auctions: 'Treasury auctions', gld: 'GLD gold ETF',
+  tic_holders: 'Foreign Treasury holders', cb_gold: 'Central-bank gold', imf_credit: 'IMF lending', gold_trade: 'Gold shipments',
+  oil_trade: 'Crude oil shipments', target2: 'TARGET balances', wb_lending: 'World Bank loans', bis_claims: 'Bank exposures (BIS)',
+  wb_net_flows: 'World Bank net flows'};
+const pill = (d, extra = '') => `<span class="age ${d == null ? 'na' : ageCls(d)}" title="Time since the end of the period the latest figure covers">${esc(d == null ? 'n/a' : ageTxt(d))}${extra}</span>`;
+
+panel('tiles', el => {
+  const T = [], add = (l, v, c, asof) => T.push({l, v, c, d: ageDays(asof)});
   const nl = X.net_liquidity?.points || [];
-  if (nl.length > 4) k.push(['Net liquidity', usdM(nl.at(-1)[1]), `${chg(nl.at(-1)[1] - nl.at(-5)[1], usdM)} in 4 weeks`]);
-  const res = ser('reserves'); if (res.length > 4) k.push(['Bank reserves at the Fed', usdM(res.at(-1)[1]), `${chg(res.at(-1)[1] - res.at(-5)[1], usdM)} in 4 weeks`]);
-  if (ok('tga_daily')) { const p = D.tga_daily.data.points; k.push(['Treasury cash (TGA)', usdM(p.at(-1)[1]), `${day(p.at(-1)[0])}`]); }
-  if (ok('on_rrp')) { const p = D.on_rrp.data.points; k.push(['Overnight reverse repo', big(p.at(-1)[1]), day(p.at(-1)[0])]); }
-  if (ok('srf')) { const p = D.srf.data.points; k.push(['Standing repo take-up', big(p.at(-1)[1]), day(p.at(-1)[0])]); }
-  if (ok('sofr')) { const p = D.sofr.data.points; k.push(['SOFR', p.at(-1)[1].toFixed(2) + '%', day(p.at(-1)[0])]); }
-  el.innerHTML = k.map(([l, v, c]) => `<div class="kpi"><div class="l">${esc(l)}</div><div class="v">${esc(v)}</div><div class="c">${esc(c)}</div></div>`).join('');
-  if (ok('srf') && ok('on_rrp')) {
-    const s = D.srf.data.points.at(-1), r = D.on_rrp.data.points.at(-1);
-    if (s[1] > 0) $('plumb-finding').textContent = `Banks and dealers borrowed ${big(s[1])} from the Fed's repo backstop on ${day(s[0])}, with the reverse-repo cushion at ${big(r[1])}`;
-    else if (nl.length > 4) $('plumb-finding').textContent = `Net dollar liquidity ${nl.at(-1)[1] >= nl.at(-5)[1] ? 'rose' : 'fell'} ${usdM(Math.abs(nl.at(-1)[1] - nl.at(-5)[1]))} in four weeks`;
+  if (nl.length > 4) add('Fed net liquidity', usdM(nl.at(-1)[1]), `${chg(nl.at(-1)[1] - nl.at(-5)[1], usdM)} in 4 weeks`, nl.at(-1)[0]);
+  const res = ser('reserves'); if (res.length > 4) add('Bank reserves at the Fed', usdM(res.at(-1)[1]), `${chg(res.at(-1)[1] - res.at(-5)[1], usdM)} in 4 weeks`, res.at(-1)[0]);
+  if (ok('tga_daily')) { const p = D.tga_daily.data.points, a = p.at(-1), b = at(p, 20); add('Treasury cash (TGA)', usdM(a[1]), b ? `${chg(a[1] - b[1], usdM)} in 20 business days` : day(a[0]), a[0]); }
+  let lead = null;
+  if (ok('srf')) {
+    const p = D.srf.data.points, a = p.at(-1), since = p.slice(0, -1).reverse().find(q => q[1] >= a[1]), used = p.slice(-60).filter(q => q[1] > 0).length;
+    add('Standing repo take-up', big(a[1]), `used on ${used} of the last ${Math.min(60, p.length)} days${a[1] > 0 ? `; most since ${since ? day(since[0]) : 'the start of the window'}` : ''}`, a[0]);
+    if (a[1] > 0) lead = `Banks and dealers borrowed ${big(a[1])} from the Fed's Standing Repo Facility on ${day(a[0])}, the most since ${since ? day(since[0]) : 'the start of the data'}`;
   }
+  if (ok('on_rrp')) { const p = D.on_rrp.data.points, a = p.at(-1), pk = p.reduce((m, q) => q[1] > m[1] ? q : m); add('Overnight reverse repo', big(a[1]), `vs ${big(pk[1])} peak on ${day(pk[0])}`, a[0]); }
+  if (ok('sofr') && ok('on_rrp') && ok('srf')) {
+    const so = new Map(D.sofr.data.points), lo = new Map(D.on_rrp.data.award_rate), hi = new Map(D.srf.data.min_bid_rate);
+    const d = [...so.keys()].filter(k => lo.has(k) && hi.has(k)).at(-1);
+    if (d) add('SOFR', so.get(d).toFixed(2) + '%', `${Math.round(100 * (so.get(d) - lo.get(d)))} bp above the Fed's floor, ${Math.round(100 * (hi.get(d) - so.get(d)))} bp below its ceiling`, d);
+  }
+  const cot = X.cot || {};
+  [['gold', 'Gold futures: funds net long'], ['wti_crude', 'Crude futures: funds net long']].forEach(([k, l]) => { const c = cot[k]; if (c) { const m = c.groups.managed_money; add(l, num(m.net), `${ord(m.pctile)} percentile of ${m.window_weeks} weeks; ${chg(m.chg_4w, v => num(v))} in 4 weeks`, c.date); } });
+  if (ok('coupon_auctions')) { const w = D.coupon_auctions.data.trailing_window, a = D.coupon_auctions.data.auctions.at(-1), dv = a[`indirect_pct_vs_prior${w}`]; add(`Last auction: ${a.group} indirect bidders`, a.indirect_pct.toFixed(1) + '%', `${dv != null ? chg(dv, v => v.toFixed(1)) + ` pts vs prior ${w}; ` : ''}bid-to-cover ${a.bid_to_cover.toFixed(2)}${D.coupon_auctions.status === 'stale' ? '; newer results not yet published' : ''}`, a.auction_date); }
+  el.innerHTML = T.map(t => `<div class="tile"><div class="l"><span>${esc(t.l)}</span>${pill(t.d)}</div><div class="v">${esc(t.v)}</div><div class="c">${esc(t.c)}</div></div>`).join('');
+  if (lead) $('freshhead').textContent = lead;
+  else if (nl.length > 4) $('freshhead').textContent = `Fed net liquidity ${nl.at(-1)[1] >= nl.at(-5)[1] ? 'rose' : 'fell'} ${usdM(Math.abs(nl.at(-1)[1] - nl.at(-5)[1]))} in the four weeks to ${day(nl.at(-1)[0])}`;
   const st = Object.values(D).reduce((a, d) => (a[d.status] = (a[d.status] || 0) + 1, a), {});
   $('buildmeta').textContent = `Built ${S.built_at.replace('T', ' ').replace('Z', ' UTC')} from ${Object.keys(D).length} official datasets: ${st.ok || 0} current, ${st.stale || 0} stale, ${(st.error || 0) + (st.withheld || 0)} unavailable or withheld.`;
+});
+
+panel('ladder', el => {
+  const rows = Object.values(D).filter(d => LADDER[d.id]).map(d => {
+    const ip = inProgress(d.as_of), age = d.status === 'error' || d.status === 'withheld' ? null : ip ? 0 : ageDays(d.as_of);
+    return {d, age, ip};
+  }).sort((a, b) => (a.ip ? 1e8 : a.age ?? 1e9) - (b.ip ? 1e8 : b.age ?? 1e9));
+  const mx = Math.log1p(Math.max(30, ...rows.map(r => r.age || 0)));
+  const col = {fresh: 'var(--s2)', recent: 'color-mix(in srgb, var(--s2) 50%, var(--mute))', lag: 'var(--warn)', old: 'var(--s3)'};
+  el.innerHTML = `<h2>How old each source is</h2><p class="note">Time from the end of the period each latest figure covers to ${esc(day(S.build_date))}. Publishers release on different lags.</p>` +
+    rows.map(({d, age, ip}) => `<div class="lrow"><a href="#ds-${esc(d.id)}" style="color:var(--ink);text-decoration:none">${esc(LADDER[d.id])}</a><span class="bar">${age != null ? `<i style="width:${Math.max(3, 100 * Math.log1p(age) / mx).toFixed(1)}%;background:${col[ageCls(age)]}"></i>` : ''}</span>${ip ? '<span class="age recent">in progress</span>' : age == null ? `<span class="age na">${esc(d.status)}</span>` : pill(age)}</div>`).join('');
+});
+
+panel('changes', el => {
+  const C = S.changes;
+  if (!C) { el.innerHTML = '<h2>Since the last run</h2><p class="note">History was not recorded for this build.</p>'; return; }
+  if (C.first_run) { el.innerHTML = `<h2>Since the last run</h2><p class="note">First recorded run: a baseline of ${num(C.observations_total)} published figures was saved. From the next run, this panel lists every new release and every revision a publisher makes to past figures.</p>`; return; }
+  const items = [];
+  C.status_changes.forEach(s => items.push(`<li class="${s.to === 'error' ? 'bad' : ''}"><b>${esc(LADDER[s.id] || s.id)}</b>: ${esc(s.from)} → ${esc(s.to)}</li>`));
+  C.datasets.forEach(x => {
+    const name = LADDER[x.id] || D[x.id]?.title || x.id;
+    if (x.new) items.push(`<li><b>${esc(name)}</b>: ${num(x.new)} new figure${x.new === 1 ? '' : 's'}${x.new_periods.length ? ` for ${esc(x.new_periods.map(day).join(', '))}` : ''}</li>`);
+    if (x.revised) items.push(`<li class="rev"><b>${esc(name)}</b>: ${num(x.revised)} past figure${x.revised === 1 ? '' : 's'} revised${x.revisions.length ? ` (e.g. ${esc(x.revisions.slice(0, 2).map(r => `${r.s.split('/').slice(1).join(' ')} ${day(r.p)}: ${num(r.prev, 2)} → ${num(r.v, 2)}`).join('; '))})` : ''}</li>`);
+  });
+  el.innerHTML = `<h2>Since the last run (${esc(C.previous_run.replace('T', ' ').replace('Z', ' UTC'))})</h2>` +
+    (items.length ? `<ul class="chlist">${items.join('')}</ul>` : '<p class="note">No publisher released new figures or revised old ones since the last run.</p>');
 });
 
 panel('p-netliq', el => {

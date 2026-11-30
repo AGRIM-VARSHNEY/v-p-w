@@ -3,3 +3,5 @@
 dist/
 __pycache__/
 .pytest_cache/
+# Local run history (the scheduled GitHub job keeps history on the undercurrent-history branch).
+history/
