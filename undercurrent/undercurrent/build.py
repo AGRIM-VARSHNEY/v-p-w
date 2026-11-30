@@ -9,7 +9,7 @@ import traceback
 from datetime import date, timedelta
 from pathlib import Path
 
-from . import __version__, derive
+from . import __version__, derive, geo
 from .http import utc_now
 from .model import SOURCES, Dataset
 from .sources import bis, cftc, comtrade, ecb, fed_h41, fiscaldata, imf, nyfed, spdr, tic, worldbank
@@ -17,6 +17,8 @@ from .sources import bis, cftc, comtrade, ecb, fed_h41, fiscaldata, imf, nyfed, 
 ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE = ROOT / "site" / "index.html"
 PLACEHOLDER = "/*__SNAPSHOT__*/null"
+WORLD_PLACEHOLDER = "/*__WORLD__*/null"
+WORLD = ROOT / "site" / "vendor" / "world-110m.json"
 
 
 def jobs(today: date) -> list[tuple[str, str, callable]]:
@@ -37,11 +39,13 @@ def jobs(today: date) -> list[tuple[str, str, callable]]:
         ("cb_gold", "imf", lambda: imf.gold_reserves(f"{today.year - 4}-01")),
         ("imf_credit", "imf", lambda: imf.imf_credit(f"{today.year - 3}-01")),
         ("gold_trade", "comtrade", lambda: comtrade.gold_trade(today)),
+        ("oil_trade", "comtrade", lambda: comtrade.oil_imports(today)),
         ("gld", "spdr", lambda: spdr.gld_holdings(y3)),
         ("bis_claims", "bis", lambda: bis.foreign_claims(f"{today.year - 2}-Q1")),
         ("target2", "ecb", lambda: ecb.target_balances("2008-01")),
         ("wb_lending", "worldbank", worldbank.lending),
         ("wb_net_flows", "worldbank", worldbank.net_flows),
+        ("countries", "worldbank", worldbank.countries),
     ]
 
 
@@ -69,7 +73,7 @@ def run(only: set[str] | None = None, public: bool = False, log=print) -> dict:
                 traceback.print_exc()
         datasets[ds_id] = ds
 
-    derived, readings = _derive(datasets)
+    derived, readings, geo_index = _derive(datasets)
     return {
         "generator": f"undercurrent {__version__}",
         "built_at": utc_now(),
@@ -86,17 +90,18 @@ def run(only: set[str] | None = None, public: bool = False, log=print) -> dict:
         "datasets": {k: v.to_dict() for k, v in datasets.items()},
         "derived": derived,
         "readings": readings,
+        "geo": geo_index,
     }
 
 
-def _derive(datasets: dict[str, Dataset]) -> tuple[dict, list]:
+def _derive(datasets: dict[str, Dataset]) -> tuple[dict, list, dict]:
     derived = {
         "net_liquidity": derive.net_liquidity(datasets.get("fed_balance_sheet")),
         "check_tga": derive.reconcile_tga(datasets.get("fed_balance_sheet"), datasets.get("tga_daily")),
         "check_rrp": derive.reconcile_rrp(datasets.get("fed_balance_sheet"), datasets.get("on_rrp")),
         "cot": derive.cot_summary(datasets.get("cot")),
     }
-    return derived, derive.readings(datasets, derived)
+    return derived, derive.readings(datasets, derived), geo.build(datasets)
 
 
 def rederive(snapshot: dict) -> dict:
@@ -109,8 +114,8 @@ def rederive(snapshot: dict) -> dict:
         ds = Dataset(max_age_days=0, **{f: d[f] for f in fields})
         ds.fetches = [FetchRecord(**f) for f in d["fetches"]]
         datasets[k] = ds
-    derived, readings = _derive(datasets)
-    return {**snapshot, "derived": derived, "readings": readings}
+    derived, readings, geo_index = _derive(datasets)
+    return {**snapshot, "derived": derived, "readings": readings, "geo": geo_index}
 
 
 def make_public(snapshot: dict) -> dict:
@@ -136,5 +141,6 @@ def write(snapshot: dict, out_dir: Path) -> tuple[Path, Path]:
     # Escape '</' so the embedded JSON cannot close the <script> element early.
     embedded = json.dumps(snapshot, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
     html_path = out_dir / "index.html"
-    html_path.write_text(page.replace(PLACEHOLDER, embedded))
+    world = WORLD.read_text() if WORLD_PLACEHOLDER in page else ""
+    html_path.write_text(page.replace(PLACEHOLDER, embedded).replace(WORLD_PLACEHOLDER, world))
     return snap_path, html_path

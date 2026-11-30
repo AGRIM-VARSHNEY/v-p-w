@@ -52,6 +52,7 @@ def lending(signed_within_days: int = 365, list_days: int = 120) -> Dataset:
             agreements.append({
                 "arm": arm,
                 "number": r[num_col],
+                "code": r["Country / Economy Code"],
                 "country": r["Country / Economy"],
                 "borrower": r["Borrower"],
                 "project": r["Project Name"],
@@ -68,8 +69,10 @@ def lending(signed_within_days: int = 365, list_days: int = 120) -> Dataset:
     recent.sort(key=lambda a: a["principal_usd"], reverse=True)
     window = [a for a in agreements if date.fromisoformat(a["signed"]) > snap - timedelta(days=signed_within_days)]
     by_country: dict[str, dict] = defaultdict(lambda: {"IBRD": 0.0, "IDA": 0.0, "count": 0})
+    codes = {a["country"]: a["code"] for a in agreements}
     for a in window:
         c = by_country[a["country"]]
+        c["code"] = a["code"]
         c[a["arm"]] += a["principal_usd"]
         c["count"] += 1
     ranked = sorted(({"country": k, **v, "total": v["IBRD"] + v["IDA"]} for k, v in by_country.items()), key=lambda r: -r["total"])
@@ -79,6 +82,7 @@ def lending(signed_within_days: int = 365, list_days: int = 120) -> Dataset:
         "recent_days": list_days,
         "by_country": ranked,
         "window_days": signed_within_days,
+        "codes_by_name": codes,
     }
     ds.as_of = snap.isoformat()
     ds.notes += [
@@ -121,4 +125,39 @@ def net_flows() -> Dataset:
         "World Bank fiscal years end on 30 June. The latest fiscal year in the file may be in progress; "
         "the file does not state its cut-off date.",
     ]
+    return ds
+
+
+API = "https://api.worldbank.org/v2/country"
+
+
+def countries() -> Dataset:
+    """Country list with ISO codes and capital-city coordinates, as published by the World Bank."""
+    import json
+
+    ds = Dataset(
+        id="countries",
+        title="Countries and economies: ISO codes and capital coordinates (World Bank API)",
+        source="worldbank",
+        unit="Degrees (WGS84)",
+        frequency="Reference list",
+        max_age_days=100000,
+        series_codes=["v2/country"],
+    )
+    body, rec = fetch(API, params={"format": "json", "per_page": 400})
+    ds.fetches.append(rec)
+    meta, rows = json.loads(body)
+    out = {}
+    for r in rows:
+        if r["region"]["id"] == "NA":  # the API's marker for aggregates (regions, income groups)
+            continue
+        out[r["id"]] = {
+            "iso2": r["iso2Code"], "name": r["name"], "capital": r["capitalCity"],
+            "lon": float(r["longitude"]) if r["longitude"] else None,
+            "lat": float(r["latitude"]) if r["latitude"] else None,
+            "region": r["region"]["value"].strip(), "income": r["incomeLevel"]["value"],
+        }
+    ds.data = {"countries": out}
+    ds.as_of = None
+    ds.notes.append("Aggregates (regions, income groups) are excluded using the API's own region marker.")
     return ds

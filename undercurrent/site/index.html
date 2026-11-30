@@ -100,24 +100,85 @@ footer{font-size:13px;color:var(--ink2)}
 @media (max-width:900px){.hero,.grid,.grid.three,.checks{grid-template-columns:minmax(0,1fr)}.grid.four{grid-template-columns:repeat(2,minmax(0,1fr))}.span2{grid-column:auto}.readings{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:600px){.grid.four{grid-template-columns:minmax(0,1fr)}.rows{grid-template-columns:minmax(6em,8.5em) minmax(0,1fr) max-content}table{font-size:13px}th,td{padding:6px 4px}.reading{grid-template-columns:minmax(0,1fr);gap:2px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 0}.stack td::before{content:attr(data-l);color:var(--ink2)}}
 @media (prefers-reduced-motion:no-preference){.fig path.draw{transition:opacity .4s}}
+/* ---- map ---- */
+:root{--land:#fbfbf2;--border:#cdbfa8;--landdim:#eef0e6;--seaedge:#9fcfdf}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--land:#1d3a47;--border:#36596a;--landdim:#183240;--seaedge:#1a4252}}
+:root[data-theme=dark]{--land:#1d3a47;--border:#36596a;--landdim:#183240;--seaedge:#1a4252}
+.mapband{background:var(--sea);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 18px);padding-bottom:22px;padding-left:max(2.5vw,16px,env(safe-area-inset-left,0px));padding-right:max(2.5vw,16px,env(safe-area-inset-right,0px))}
+.mapwrap{max-width:1480px}
+.maptop{display:flex;justify-content:space-between;align-items:baseline;gap:8px 20px;flex-wrap:wrap}
+.maptop .meta{margin:0}
+.mapband h1{font-size:clamp(22px,2.7vw,34px);margin:10px 0 14px;max-width:30em;min-height:1.1em}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tabs button{font:600 14px Overpass,system-ui,sans-serif;border:1px solid var(--seaedge);background:color-mix(in srgb,var(--panel) 55%,transparent);color:var(--ink);border-radius:20px;padding:8px 14px;min-height:40px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tabs button:focus-visible,.seg button:focus-visible,.zoom button:focus-visible{outline:2px solid var(--s1);outline-offset:2px}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 340px;grid-template-areas:"map legend" "country legend";gap:14px;align-items:start}
+.stage{grid-template-rows:auto 1fr}
+.mapbox{grid-area:map;-webkit-user-select:none;user-select:none}.legendpanel{grid-area:legend}.countrypanel{grid-area:country}
+.mapbox{position:relative;aspect-ratio:2/1;max-height:72vh;min-height:220px;border-radius:8px;overflow:hidden;background:var(--sea);border:1px solid var(--seaedge);touch-action:none;cursor:grab}
+.mapbox.drag{cursor:grabbing}
+#map{position:absolute;inset:0;width:100%;height:100%}
+#map path.c{fill:var(--land);stroke:var(--border);stroke-width:.6;vector-effect:non-scaling-stroke;cursor:pointer}
+#map path.c.dim{fill:var(--landdim)}
+#map path.c:hover{stroke:var(--ink);stroke-width:1}
+#map path.c.sel{stroke:var(--s1);stroke-width:1.6}
+#map .arc{fill:none;stroke:var(--s1);stroke-linecap:round;opacity:.72;cursor:pointer}
+#map .arc.alt{stroke:var(--s2)}
+#map .arc:hover{opacity:1}
+#map .flow{fill:none;stroke:var(--panel);stroke-width:1.2;stroke-dasharray:2 12;pointer-events:none;opacity:.9}
+@media (prefers-reduced-motion:no-preference){#map .flow{animation:flow 1.4s linear infinite}}
+@keyframes flow{to{stroke-dashoffset:-14}}
+#map .bub{stroke:var(--panel);stroke-width:1.2;cursor:pointer;fill-opacity:.85}
+#map .bub:hover{stroke:var(--ink)}
+#map .bub.pos{fill:var(--s2)}#map .bub.neg{fill:var(--s3)}#map .bub.flat{fill:var(--mute)}#map .bub.lead{fill:var(--s1)}
+#map .hub{fill:var(--ink);stroke:var(--panel);stroke-width:2}
+#map text.ml{font:600 12px Overpass,system-ui,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--sea);stroke-width:3.5px;pointer-events:none}
+.zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:4px}
+.zoom button{width:36px;height:36px;border-radius:6px;border:1px solid var(--rule);background:var(--panel);color:var(--ink);font:700 18px Overpass,system-ui,sans-serif;cursor:pointer}
+.side{display:grid;gap:12px;align-content:start}
+.legendpanel,.countrypanel{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:14px}
+.legendpanel h2,.countrypanel h2{font-size:18px;font-weight:800;letter-spacing:-.01em;line-height:1.2;margin:0 0 6px}
+.legendpanel p,.countrypanel p{font-size:14px;margin:0 0 8px;color:var(--ink2)}
+.seg{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}
+.seg button{font:600 13px Overpass,system-ui,sans-serif;border:1px solid var(--rule);background:var(--bg);color:var(--ink);border-radius:5px;padding:6px 10px;min-height:36px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.key{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--ink2);margin:8px 0}
+.key i{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:5px}
+.key i.line{border-radius:2px;height:4px;width:18px;vertical-align:3px}
+.facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));column-gap:22px;font-size:14px}
+.fact{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:2px 10px;padding:7px 0;border-top:1px solid var(--rule)}
+.fact .fl{color:var(--ink2)}
+.fact .fv{font-weight:700;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.fact .fs{grid-column:1/-1;font-size:12px;color:var(--ink2)}
+.small{font-size:12px;color:var(--ink2)}
+@media (max-width:1000px){.stage{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;grid-template-areas:"map" "legend" "country"}}
+@media (max-width:640px){.mapbox{aspect-ratio:1.7/1}.zoom button{width:30px;height:30px;font-size:16px}.tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-left:-4px;padding-left:4px}.tabs button{flex:none}}
+
 </style>
 </head>
 <body>
-<header class="band top">
-  <div class="wrap">
-    <div class="brand"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M1 8c3-3 6-3 10 0s7 3 10 0M1 14c3-3 6-3 10 0s7 3 10 0" fill="none" stroke="var(--s1)" stroke-width="2.4" stroke-linecap="round"/></svg>Undercurrent</div>
-    <h1 id="headline">The money flows under the price</h1>
-    <p class="dek">Treasury cash, Fed plumbing, gold movements and lending to countries, read straight from the publishers that record them. Every figure links to the exact request it came from. Nothing is estimated.</p>
-    <div class="kpis" id="kpis"></div>
-    <div class="hero">
-      <div class="panel" id="p-netliq"></div>
-      <div class="panel" id="p-corridor"></div>
+<header class="mapband" id="top">
+  <div class="wrap mapwrap">
+    <div class="maptop">
+      <div class="brand"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M1 8c3-3 6-3 10 0s7 3 10 0M1 14c3-3 6-3 10 0s7 3 10 0" fill="none" stroke="var(--s1)" stroke-width="2.4" stroke-linecap="round"/></svg>Undercurrent</div>
+      <p class="meta" id="buildmeta"></p>
     </div>
-    <p class="meta" id="buildmeta"></p>
+    <h1 id="headline">The money flows under the price</h1>
+    <div class="tabs" role="tablist" aria-label="Map layers" id="tabs"></div>
+    <div class="stage">
+      <div class="mapbox" id="mapbox">
+        <svg id="map" role="img" aria-label="World map of the selected layer"></svg>
+        <div class="tip" id="maptip"></div>
+        <div class="zoom"><button type="button" id="zin" aria-label="Zoom in">+</button><button type="button" id="zout" aria-label="Zoom out">−</button><button type="button" id="zreset" aria-label="Reset view">⟲</button></div>
+      </div>
+      <aside class="legendpanel" id="legend"></aside>
+      <section class="countrypanel" id="country" aria-label="Selected country"></section>
+    </div>
   </div>
 </header>
 <nav class="toc" aria-label="Sections"><div class="wrap">
-  <a href="#readings">Readings</a><a href="#plumbing">Dollar plumbing</a><a href="#debt">Who buys U.S. debt</a><a href="#gold">Gold</a><a href="#lending">Lending to countries</a><a href="#euro">Euro-area flows</a><a href="#positioning">Positioning</a><a href="#sources">Sources &amp; checks</a>
+  <a href="#top">Map</a><a href="#readings">Readings</a><a href="#plumbing">Dollar plumbing</a><a href="#debt">Who buys U.S. debt</a><a href="#gold">Gold</a><a href="#lending">Lending to countries</a><a href="#euro">Euro-area flows</a><a href="#positioning">Positioning</a><a href="#sources">Sources &amp; checks</a>
 </div></nav>
 <main>
 <section class="band" id="readings"><div class="wrap">
@@ -128,7 +189,13 @@ footer{font-size:13px;color:var(--ink2)}
 
 <section class="band" id="plumbing"><div class="wrap">
   <h2>Where the dollars sit</h2>
-  <p class="sub">The Fed's balance sheet, the Treasury's cash account and the overnight facilities that move money between them.</p>
+  <p class="sub" id="plumb-finding">The Fed's balance sheet, the Treasury's cash account and the overnight facilities that move money between them.</p>
+  <div class="kpis" id="kpis"></div>
+  <div class="hero">
+    <div class="panel" id="p-netliq"></div>
+    <div class="panel" id="p-corridor"></div>
+  </div>
+  <div style="height:20px"></div>
   <div class="grid four" id="plumb-multiples"></div>
   <div class="grid" style="margin-top:20px">
     <div class="panel" id="p-srf"></div>
@@ -215,6 +282,7 @@ footer{font-size:13px;color:var(--ink2)}
 <footer class="band"><div class="wrap" id="foot"></div></footer>
 
 <script id="snapshot" type="application/json">/*__SNAPSHOT__*/null</script>
+<script id="world" type="application/json">/*__WORLD__*/null</script>
 <script>
 {
 let S = null;
@@ -231,11 +299,11 @@ const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','
 const t = s => { const p = s.length === 7 ? s + '-15' : s.length === 4 ? s + '-07-01' : s.includes('-Q') ? `${s.slice(0,4)}-${String(+s.slice(-1)*3-1).padStart(2,'0')}-15` : s; return Date.parse(p + 'T00:00:00Z'); };
 const day = s => { if (!s) return '—'; if (s.includes('-Q') || s.startsWith('FY')) return s; if (s.length === 7) return `${MON[+s.slice(5,7)-1]} ${s.slice(0,4)}`; if (s.length !== 10) return s; return `${+s.slice(8)} ${MON[+s.slice(5,7)-1]} ${s.slice(0,4)}`; };
 const sign = v => v > 0 ? '+' : v < 0 ? '−' : '';
-const big = (v, unit = 1) => { if (v == null || isNaN(v)) return '—'; const x = Math.abs(v * unit); const s = x >= 1e12 ? (x/1e12).toFixed(2)+'tn' : x >= 1e9 ? (x/1e9).toFixed(1)+'bn' : x >= 1e6 ? (x/1e6).toFixed(0)+'m' : x.toFixed(0); return (v < 0 ? '−' : '') + '$' + s; };
+const big = (v, unit = 1) => { if (v == null || isNaN(v)) return '—'; const x = Math.abs(v * unit); const s = x >= 1e12 ? (x/1e12).toFixed(2)+'tn' : x >= 1e9 ? (x/1e9).toFixed(1)+'bn' : x >= 1e6 ? (x/1e6).toFixed(0)+'m' : x >= 1e3 ? (x/1e3).toFixed(0)+'k' : x.toFixed(0); return (v < 0 ? '−' : '') + '$' + s; };
 const usdM = v => big(v, 1e6);
 const ord = n => { const r = Math.round(n), m = r % 100; return r + (m >= 11 && m <= 13 ? 'th' : ['th','st','nd','rd'][r % 10] || 'th'); };
 const axMoney = (mult = 1) => (v, c) => { if (v === 0) return '$0'; const M = c.max * mult, sd = c.step * mult; const [dv, u] = M >= 1e12 ? [1e12, 'tn'] : M >= 1e9 ? [1e9, 'bn'] : M >= 1e6 ? [1e6, 'm'] : [1, '']; const st = sd / dv; const x = v * mult / dv; return (x < 0 ? '−' : '') + '$' + Math.abs(x).toFixed(st >= 1 ? 0 : st >= .1 ? 1 : 2) + u; };
-const chg = (v, f) => v == null ? '—' : sign(v) + f(Math.abs(v)).replace('−','');
+const chg = (v, f) => { if (v == null) return '—'; const s = f(Math.abs(v)).replace('−', ''); return /^[^1-9]*$/.test(s) ? s : sign(v) + s; };
 const num = (v, d = 0) => v == null ? '—' : (v < 0 ? '−' : '') + Math.abs(v).toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d});
 const ok = id => D[id] && (D[id].status === 'ok' || D[id].status === 'stale');
 const ser = key => (D.fed_balance_sheet?.data?.series?.[key]?.points) || [];
@@ -338,6 +406,304 @@ function bars(rows, fmt, opt = {}) {
   }).join('')}</div>`;
 }
 
+/* ================= world map ================= */
+panel('mapbox', box => {
+  let WORLD = null; try { WORLD = JSON.parse($('world').textContent); } catch (e) { WORLD = null; }
+  const G = S.geo;
+  if (!WORLD || !G) { box.insertAdjacentHTML('beforeend', '<div class="msg" style="margin:16px;background:var(--panel)">Map data is missing from this build. Run python -m undercurrent build.</div>'); return; }
+  const Ly = G.layers, NM = G.names, svg = $('map'), tip = $('maptip');
+  const short = n => String(n || '').replace(/, (Republic|Arab Republic|Islamic Republic|Federal Democratic Republic|People's Republic|Kingdom|State|Rep\.|The|Arab Rep\.)( of)?.*$/, '').replace(/ SAR, China$/, '').replace(/^Korea$/, 'South Korea');
+  const nm = iso => short(NM[iso] || iso);
+  const pct = (a, b) => (a != null && b) ? Math.round(100 * a / b) : null;
+
+  /* Equal Earth projection (Šavrič, Patterson & Jenny, 2018): equal-area, so country sizes are true. */
+  const A1 = 1.340264, A2 = -0.081106, A3 = 0.000893, A4 = 0.003796, MQ = Math.sqrt(3) / 2, RAD = Math.PI / 180;
+  const proj = ([lon, lat]) => { const l = Math.asin(MQ * Math.sin(lat * RAD)), l2 = l * l, l6 = l2 * l2 * l2; return [lon * RAD * Math.cos(l) / (MQ * (A1 + 3 * A2 * l2 + l6 * (7 * A3 + 9 * A4 * l2))) * 100, -l * (A1 + A2 * l2 + l6 * (A3 + A4 * l2)) * 100]; };
+  let bx0 = Infinity, bx1 = -Infinity, by0 = Infinity, by1 = -Infinity;
+  const shapes = Object.entries(WORLD).filter(([k]) => k !== 'ATA').map(([k, f]) => ({k, d: f.polygons.map(poly => poly.map(ring => ring.map((p, i) => { const [x, y] = proj(p); bx0 = Math.min(bx0, x); bx1 = Math.max(bx1, x); by0 = Math.min(by0, y); by1 = Math.max(by1, y); return (i ? 'L' : 'M') + x.toFixed(1) + ',' + y.toFixed(1); }).join('') + 'Z').join('')).join('')}));
+  const PA = {}; for (const [k, a] of Object.entries(G.anchors)) PA[k] = proj(a.lonlat);
+  svg.innerHTML = `<g id="land">${shapes.map(s => `<path class="c" data-k="${esc(s.k)}" d="${s.d}"/>`).join('')}</g><g id="ov"></g>`;
+  const land = svg.querySelector('#land'), ov = svg.querySelector('#ov');
+
+  let W = 0, H = 0, k0 = 1; const view = {z: 1, px: 0, py: 0};
+  const cxB = (bx0 + bx1) / 2, cyB = (by0 + by1) / 2;
+  const T = () => { const k = k0 * view.z; return {k, tx: W / 2 - cxB * k + view.px, ty: H / 2 - cyB * k + view.py}; };
+  let raf = 0; const place = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; const t = T(); land.setAttribute('transform', `matrix(${t.k},0,0,${t.k},${t.tx},${t.ty})`); drawOverlay(); box.style.touchAction = view.z > 1 ? 'none' : 'pan-y'; }); };
+  const zoomAt = (f, mx, my) => { const t = T(), wx = (mx - t.tx) / t.k, wy = (my - t.ty) / t.k; view.z = Math.min(14, Math.max(1, view.z * f)); const k = k0 * view.z; if (view.z === 1) { view.px = view.py = 0; } else { view.px = mx - wx * k - W / 2 + cxB * k; view.py = my - wy * k - H / 2 + cyB * k; } place(); };
+  const fitTo = (lon0, lat0, lon1, lat1) => { const a = proj([lon0, lat1]), b = proj([lon1, lat0]); const z = Math.min(W / (b[0] - a[0]), H / (b[1] - a[1])) / k0 * .92; view.z = Math.max(1, Math.min(14, z)); const k = k0 * view.z; view.px = -((a[0] + b[0]) / 2 - cxB) * k; view.py = -((a[1] + b[1]) / 2 - cyB) * k; place(); };
+  const resize = () => { W = box.clientWidth; H = box.clientHeight; k0 = Math.min(W / (bx1 - bx0), H / (by1 - by0)) * .97; if (cur?.fit) fitTo(...cur.fit); else place(); };
+
+  /* ---- layers: each returns what to draw, the finding, and the legend ---- */
+  const st = {layer: 'gold', goldFlow: 'swiss_exports', goldPeriod: 'latest', oilImp: 'all', cbSize: 'holdings', lend: 'imf', bisB: null, sel: null};
+  const seg = (key, opts) => `<div class="seg" role="group">${opts.map(([v, l]) => `<button type="button" data-seg="${key}" data-v="${esc(v)}" aria-pressed="${st[key] === v}">${esc(l)}</button>`).join('')}</div>`;
+  const srcLine = (ids, extra = '') => `<p class="small" style="margin-top:10px">${extra}Source: ${ids.map(id => D[id] ? `<a href="#ds-${esc(id)}">${esc(D[id].publisher)}</a>` : '').join('; ')}.</p>`;
+  const sign3 = v => v == null ? 'flat' : v > 0.05 ? 'pos' : v < -0.05 ? 'neg' : 'flat';
+  const tint = (iso, pctv) => `color-mix(in srgb, var(--s1) ${pctv}%, var(--land))`;
+  const none = (id, title) => ({title, finding: `${title}: unavailable in this build`, arcs: [], bubbles: [], legend: `<h2>${esc(title)}</h2><div class="msg">${esc(D[id]?.error || 'Not in this build.')}</div>`});
+
+  const LAYERS = {
+    gold: {tab: 'Gold shipments', build() {
+      const f = Ly[st.goldFlow], src = D.gold_trade?.data?.flows?.[st.goldFlow];
+      if (!f || !src || !src.months.length) return none('gold_trade', 'Gold shipments');
+      const latest = st.goldPeriod === 'latest', last = src.months.at(-1), exp = f.flow === 'X', hub = f.reporter;
+      const rows = Object.entries(f.partners).map(([iso, e]) => ({iso, usd: latest ? e.usd_latest : e.usd_sum, kg: latest ? e.kg_latest : e.kg_sum, est: latest ? e.kg_latest_est : e.kg_any_est, n: e.months})).filter(r => r.usd).sort((a, b) => b.usd - a.usd);
+      const pub = src.months.filter(m => m.world_usd != null);
+      const total = latest ? last.world_usd : pub.reduce((s, m) => s + m.world_usd, 0);
+      const per = latest ? day(last.period) : `the ${pub.length} months to ${day(last.period)}`;
+      const t0 = rows[0];
+      const top = rows.slice(0, 24);
+      return {
+        title: 'Gold shipments', defaultSel: t0?.iso,
+        finding: t0 ? (exp ? `Switzerland shipped ${big(total)} of gold abroad in ${per}; ${nm(t0.iso)} took ${pct(t0.usd, total)}%` : `India imported ${big(total)} of gold in ${per}; the most came from ${nm(t0.iso)} (${big(t0.usd)})`) : 'No partner data',
+        arcs: top.map(r => ({from: exp ? hub : r.iso, to: exp ? r.iso : hub, v: r.usd, iso: r.iso, tip: `${exp ? 'Switzerland → ' + nm(r.iso) : nm(r.iso) + ' → India'}<br><b>${big(r.usd)}</b>${r.kg ? ` · ${num(r.kg / 1000, 1)} t${r.est ? ' (est.)' : ''}` : ''}<br>${esc(per)}`})),
+        hubs: [hub], labels: [hub, ...top.slice(0, 5).map(r => r.iso)],
+        fill: Object.fromEntries(top.map(r => [r.iso, tint(r.iso, 10 + 30 * r.usd / top[0].usd)]).concat([[hub, 'color-mix(in srgb, var(--ink) 18%, var(--land))']])),
+        valueFor: iso => { const r = rows.find(x => x.iso === iso); return r ? `${big(r.usd)} ${exp ? 'from Switzerland' : 'to India'}` : null; },
+        legend: `<h2>Gold shipments</h2><p>Customs records of gold (HS 7108) leaving Switzerland or arriving in India. Line width is customs value.</p>${seg('goldFlow', [['swiss_exports', 'Swiss exports'], ['india_imports', 'India imports']])}${seg('goldPeriod', [['latest', `Latest month (${day(last.period)})`], ['12m', `${pub.length} months`]])}` +
+          bars(rows.slice(0, 8).map(r => ({n: nm(r.iso), v: r.usd, s: r.kg ? `${num(r.kg / 1000, 1)} t${r.est ? ' est.' : ''}` : ''})), big) +
+          `<p class="small" style="margin-top:8px">Lines join the two countries in each customs record; they are not shipping routes.${(G.unplaced.gold_trade || []).length ? ` Not mappable: ${esc(G.unplaced.gold_trade.join(', '))}.` : ''}</p>` + srcLine(['gold_trade'])
+      };
+    }},
+    oil: {tab: 'Crude oil', build() {
+      const O = Ly.oil; if (!O || !Object.keys(O).length) return none('oil_trade', 'Crude oil');
+      const imps = Object.keys(O), sel = st.oilImp === 'all' || !O[st.oilImp] ? imps : [st.oilImp], all = sel.length > 1;
+      const lab = iso => `${nm(iso)}${O[iso].frequency === 'annual' ? ` (${O[iso].period}, annual)` : ` (${day(O[iso].period)})`}`;
+      const arcs = [];
+      sel.forEach(imp => O[imp].partners.slice(0, all ? 5 : 20).forEach(p => {
+        const share = pct(p.usd, O[imp].world_usd);
+        arcs.push({from: p.iso3, to: imp, v: all ? p.usd / O[imp].world_usd : p.usd, iso: p.iso3, tip: `${nm(p.iso3)} → ${esc(nm(imp))}<br><b>${big(p.usd)}</b>${share != null ? ` · ${share}% of its crude imports` : ''}${p.kg ? `<br>${num(p.kg / 1e9, 2)} Mt${p.kg_est ? ' (est.)' : ''}` : ''}<br>${esc(O[imp].frequency === 'annual' ? O[imp].period + ' (annual)' : day(O[imp].period))}${p.usd_prev ? ` · year earlier ${big(p.usd_prev)}` : ''}`});
+      }));
+      const tops = {}; imps.forEach(imp => { const p = O[imp].partners[0]; if (p) (tops[p.iso3] = tops[p.iso3] || []).push(nm(imp)); });
+      const finding = all ? 'Top crude supplier by importer: ' + Object.entries(tops).map(([o, l]) => `${nm(o)} for ${l.join(' and ')}`).join('; ') : (() => { const o = O[sel[0]], p = o.partners[0]; return `${nm(sel[0])} imported ${big(o.world_usd)} of crude in ${o.frequency === 'annual' ? o.period : day(o.period)}; ${pct(p.usd, o.world_usd)}% came from ${nm(p.iso3)}`; })();
+      const tbl = `<div class="scroll"><table><thead><tr><th>Importer</th><th class="num">Crude imports</th><th>Top origin</th></tr></thead><tbody>${imps.map(imp => { const o = O[imp], p = o.partners[0]; return `<tr><td>${esc(lab(imp))}</td><td class="num">${esc(big(o.world_usd))}${o.world_usd_prev ? `<br><small class="small">${esc(chg(o.world_usd - o.world_usd_prev, big))} y/y</small>` : ''}</td><td>${p ? `${esc(nm(p.iso3))} ${pct(p.usd, o.world_usd)}%` : '—'}</td></tr>`; }).join('')}</tbody></table></div>`;
+      return {
+        title: 'Crude oil', defaultSel: all ? arcs.sort((a, b) => b.v - a.v)[0]?.iso : O[sel[0]].partners[0]?.iso3, finding, arcs,
+        hubs: sel, labels: sel.concat(Object.keys(tops)),
+        fill: Object.fromEntries(arcs.map(a => [a.iso, tint(a.iso, 22)]).concat(sel.map(i => [i, 'color-mix(in srgb, var(--ink) 18%, var(--land))']))),
+        valueFor: iso => { const o = O[iso]; if (o) return `imported ${big(o.world_usd)} (${lab(iso)})`; const t = sel.map(i => { const p = O[i].partners.find(q => q.iso3 === iso); return p ? `${big(p.usd)} to ${nm(i)}` : ''; }).filter(Boolean); return t.length ? t.join(', ') : null; },
+        legend: `<h2>Crude oil</h2><p>Customs records of crude (HS 2709) arriving in the largest importers. ${all ? 'Line width is each origin\'s share of that importer\'s crude imports, so monthly and annual figures are comparable.' : 'Line width is customs value.'}</p>${seg('oilImp', [['all', 'All importers']].concat(imps.map(i => [i, nm(i)])))}${tbl}<p class="small" style="margin-top:8px">China reports crude imports to UN Comtrade only annually, and Korea's monthly data runs about a year behind, so those two are shown as calendar-year totals. Lines join the countries in each record; they are not shipping routes.</p>` + srcLine(['oil_trade'])
+      };
+    }},
+    cbgold: {tab: 'Central-bank gold', build() {
+      const C = Ly.cb_gold; if (!C) return none('cb_gold', 'Central-bank gold');
+      const rows = Object.entries(C).map(([iso, e]) => ({iso, ...e}));
+      const bySize = st.cbSize === 'holdings';
+      const adds = rows.filter(r => r.chg_12m != null).sort((a, b) => b.chg_12m - a.chg_12m);
+      const inst = D.cb_gold.data.entities.filter(e => (G.unplaced.cb_gold || []).includes(e.name) && e.value > 0);
+      return {
+        title: 'Central-bank gold', defaultSel: adds[0]?.iso,
+        finding: `${adds.slice(0, 3).map(r => nm(r.iso)).join(', ')} added the most gold to official reserves over their last 12 reported months`,
+        arcs: [], bubbles: rows.filter(r => bySize ? r.tonnes > 0 : r.chg_12m).map(r => ({iso: r.iso, v: bySize ? r.tonnes : r.chg_12m, cls: sign3(r.chg_12m), tip: `<b>${nm(r.iso)}</b><br>${num(r.tonnes, 1)} t · ${r.chg_12m != null ? chg(r.chg_12m, x => num(x, 1)) + ' t in 12 months' : 'no 12-month comparison'}<br>${esc(day(r.as_of))}`})),
+        labels: adds.slice(0, 4).map(r => r.iso).concat(rows.sort((a, b) => b.tonnes - a.tonnes).slice(0, 3).map(r => r.iso)),
+        valueFor: iso => C[iso] ? `${num(C[iso].tonnes, 1)} t, ${C[iso].chg_12m != null ? chg(C[iso].chg_12m, x => num(x, 1)) + ' t in 12m' : 'no 12-month comparison'}` : null,
+        legend: `<h2>Central-bank gold</h2><p>Gold held by each central bank, as reported to the IMF. Each reports on its own schedule.</p>${seg('cbSize', [['holdings', 'Size: holdings'], ['change', 'Size: 12-month change']])}<div class="key"><span><i style="background:var(--s2)"></i>Added</span><span><i style="background:var(--s3)"></i>Reduced</span><span><i style="background:var(--mute)"></i>Unchanged or no comparison</span></div>` +
+          bars(adds.slice(0, 6).concat(adds.slice(-3).filter(r => r.chg_12m < 0)).map(r => ({n: nm(r.iso), v: r.chg_12m, s: day(r.as_of)})), v => (v > 0 ? '+' : v < 0 ? '−' : '') + num(Math.abs(v), 1) + ' t', {diverge: true}) +
+          (inst.length ? `<p class="small" style="margin-top:8px">Institutions, not on the map: ${inst.map(e => `${esc(e.name)} ${num(e.value, 0)} t${e.chg_12m != null ? ` (${chg(e.chg_12m, x => num(x, 1))} t)` : ''}`).join('; ')}.</p>` : '') + srcLine(['cb_gold'])
+      };
+    }},
+    tic: {tab: 'Who holds U.S. debt', build() {
+      const C = Ly.tic; if (!C) return none('tic_holders', 'Who holds U.S. debt');
+      const rows = Object.entries(C).map(([iso, e]) => ({iso, ...e})).sort((a, b) => a.chg_bn - b.chg_bn);
+      const lo = rows[0], hi = rows.at(-1), m0 = rows[0]?.from, m1 = rows[0]?.as_of;
+      return {
+        title: 'Who holds U.S. debt', defaultSel: lo?.iso,
+        finding: lo.chg_bn < 0 ? `${nm(lo.iso)} cut its reported Treasury holdings by $${num(-lo.chg_bn, 1)}bn from ${day(m0)} to ${day(m1)}; ${nm(hi.iso)} added $${num(hi.chg_bn, 1)}bn` : `Every listed holder increased its Treasury holdings from ${day(m0)} to ${day(m1)}; ${nm(hi.iso)} added the most ($${num(hi.chg_bn, 1)}bn)`,
+        arcs: [], bubbles: rows.map(r => ({iso: r.iso, v: r.holding_bn, cls: sign3(r.chg_bn), tip: `<b>${nm(r.iso)}</b><br>$${num(r.holding_bn, 1)}bn of Treasuries · ${chg(r.chg_bn, x => '$' + num(x, 1) + 'bn')} since ${esc(day(m0))}`})),
+        labels: rows.slice(0, 3).map(r => r.iso).concat(rows.slice(-3).map(r => r.iso)),
+        valueFor: iso => C[iso] ? `$${num(C[iso].holding_bn, 1)}bn (${chg(C[iso].chg_bn, x => '$' + num(x, 1) + 'bn')})` : null,
+        legend: `<h2>Who holds U.S. debt</h2><p>Treasury securities held by each country (TIC), ${esc(day(m1))}. Bubble size is the holding; colour is the change since ${esc(day(m0))}.</p><div class="key"><span><i style="background:var(--s2)"></i>Increased</span><span><i style="background:var(--s3)"></i>Decreased</span></div>` +
+          bars(rows.slice().reverse().map(r => ({n: nm(r.iso), v: r.chg_bn, s: `$${num(r.holding_bn, 0)}bn`})), v => chg(v, x => '$' + num(x, 1) + 'bn'), {diverge: true}) +
+          `<p class="small" style="margin-top:8px">TIC records holdings by custody location, which is not always the owner's country (Treasury's caveat).</p>` + srcLine(['tic_holders'])
+      };
+    }},
+    lending: {tab: 'IMF & World Bank lending', build() {
+      const mode = st.lend;
+      const src = mode === 'imf' ? Ly.imf_credit : mode === 'wb' ? Ly.wb_signed : Ly.wb_net;
+      const id = mode === 'imf' ? 'imf_credit' : mode === 'wb' ? 'wb_lending' : 'wb_net_flows';
+      if (!src) return none(id, 'IMF & World Bank lending');
+      const rows = Object.entries(src).map(([iso, e]) => ({iso, ...e}));
+      const ctl = seg('lend', [['imf', 'Owed to the IMF'], ['wb', 'World Bank signed, 12 months'], ['wbnet', 'World Bank net flow']]);
+      let r = {}, list = '';
+      if (mode === 'imf') {
+        rows.sort((a, b) => b.usd - a.usd);
+        r = {finding: `${nm(rows[0].iso)} owes the IMF ${big(rows[0].usd)}, more than any other member; ${nm(rows[1].iso)} is next at ${big(rows[1].usd)}`, bubbles: rows.map(x => ({iso: x.iso, v: x.usd, cls: sign3(x.sdr_chg_12m), tip: `<b>${nm(x.iso)}</b><br>Owes the IMF ${big(x.usd)}<br>${x.sdr_chg_12m != null ? chg(x.sdr_chg_12m / 1e9, v => 'SDR ' + v.toFixed(2) + 'bn') + ' in 12 months' : ''} · ${esc(day(x.as_of))}`})),
+          key: '<div class="key"><span><i style="background:var(--s2)"></i>Owes more than a year ago</span><span><i style="background:var(--s3)"></i>Owes less</span></div>', note: 'IMF credit and loans outstanding, USD. Colour compares with 12 months earlier in SDR, so exchange-rate moves are not counted as lending.'};
+        list = bars(rows.slice(0, 8).map(x => ({n: nm(x.iso), v: x.usd})), big);
+      } else if (mode === 'wb') {
+        rows.sort((a, b) => b.total - a.total);
+        r = {finding: `The World Bank signed ${big(rows[0].total)} of loans and grants with ${nm(rows[0].iso)} in the year to ${day(rows[0].as_of)}, the most of any country`, bubbles: rows.map(x => ({iso: x.iso, v: x.total, cls: 'lead', tip: `<b>${nm(x.iso)}</b><br>${big(x.total)} in ${x.count} agreements<br>IBRD ${big(x.ibrd)} · IDA ${big(x.ida)}`})), key: '', note: `Original principal of IBRD loans and IDA credits and grants signed in the ${rows[0]?.window_days} days to ${day(rows[0]?.as_of)}.`};
+        list = bars(rows.slice(0, 8).map(x => ({n: nm(x.iso), v: x.total, s: String(x.count)})), big);
+      } else {
+        rows.sort((a, b) => b.net - a.net);
+        const lo = rows.at(-1);
+        r = {finding: `In FY${rows[0].fy}, ${nm(rows[0].iso)} received the most net World Bank financing (${big(rows[0].net)}); ${nm(lo.iso)} repaid the most (${big(-lo.net)} net)`, bubbles: rows.map(x => ({iso: x.iso, v: Math.abs(x.net), cls: x.net >= 0 ? 'pos' : 'neg', tip: `<b>${nm(x.iso)}</b><br>Net ${chg(x.net, big)} in FY${x.fy}<br>disbursed ${big(x.gross)} · repaid ${big(x.repay)}`})),
+          key: '<div class="key"><span><i style="background:var(--s2)"></i>Net receiver</span><span><i style="background:var(--s3)"></i>Net repayer</span></div>', note: `Disbursements minus repayments, IBRD and IDA, World Bank fiscal year ${rows[0].fy} (July to June).`};
+        list = bars(rows.slice(0, 5).concat(rows.slice(-4)).map(x => ({n: nm(x.iso), v: x.net})), v => chg(v, big), {diverge: true});
+      }
+      const unpl = (G.unplaced[id] || []);
+      return {title: 'IMF & World Bank lending', defaultSel: rows[0]?.iso, finding: r.finding, arcs: [], bubbles: r.bubbles, labels: rows.slice(0, 5).map(x => x.iso),
+        valueFor: iso => { const x = src[iso]; return !x ? null : mode === 'imf' ? `owes the IMF ${big(x.usd)}` : mode === 'wb' ? `${big(x.total)} signed` : `net ${chg(x.net, big)}`; },
+        legend: `<h2>IMF & World Bank lending</h2>${ctl}<p>${esc(r.note)}</p>${r.key}${list}${unpl.length ? `<p class="small" style="margin-top:8px">Not on the map (regional or not a country): ${esc(unpl.slice(0, 8).join(', '))}${unpl.length > 8 ? ` and ${unpl.length - 8} more` : ''}.</p>` : ''}` + srcLine([id])};
+    }},
+    bis: {tab: 'Bank exposure', build() {
+      const B = Ly.bis; if (!B || !Object.keys(B).length) return none('bis_claims', 'Bank exposure');
+      if (!st.bisB || !B[st.bisB]) st.bisB = B.TUR ? 'TUR' : Object.keys(B)[0];
+      const b = B[st.bisB], ls = b.lenders.filter(l => l.usd_m);
+      const t0 = ls[0];
+      const opts = Object.keys(B).sort((x, y) => nm(x).localeCompare(nm(y)));
+      return {
+        title: 'Bank exposure', defaultSel: st.bisB,
+        finding: t0 ? `Banks from ${nm(t0.iso3)} hold ${usdM(t0.usd_m)} of claims on ${nm(st.bisB)}, ${pct(t0.usd_m, b.total_usd_m)}% of what all BIS-reporting banks are owed there` : `No lender detail for ${nm(st.bisB)}`,
+        arcs: ls.slice(0, 15).map(l => ({from: l.iso3, to: st.bisB, v: l.usd_m, iso: l.iso3, cls: 'alt', tip: `Banks from ${nm(l.iso3)} → ${nm(st.bisB)}<br><b>${usdM(l.usd_m)}</b>${l.chg_yoy != null ? ` · ${chg(l.chg_yoy, usdM)} in a year` : ''}<br>${esc(b.quarter)}`})),
+        hubs: [st.bisB], labels: [st.bisB, ...ls.slice(0, 4).map(l => l.iso3)],
+        fill: Object.fromEntries([[st.bisB, 'color-mix(in srgb, var(--ink) 18%, var(--land))']].concat(ls.map(l => [l.iso3, `color-mix(in srgb, var(--s2) ${12 + 40 * l.usd_m / t0.usd_m}%, var(--land))`]))),
+        valueFor: iso => { if (iso === st.bisB) return `owes ${usdM(b.total_usd_m)} to BIS-reporting banks`; const l = ls.find(x => x.iso3 === iso); return l ? `its banks: ${usdM(l.usd_m)} of claims on ${nm(st.bisB)}` : null; },
+        legend: `<h2>Bank exposure</h2><p>Which countries' banks have lent to a borrower country (BIS consolidated statistics, ultimate-risk basis, ${esc(b.quarter)}). Click a shaded borrower or choose one.</p><label class="small" for="bisSel">Borrower</label> <select id="bisSel">${opts.map(o => `<option value="${esc(o)}" ${o === st.bisB ? 'selected' : ''}>${esc(nm(o))}</option>`).join('')}</select><p style="margin-top:10px"><b style="color:var(--ink)">${esc(usdM(b.total_usd_m))}</b> owed to all reporting banks${b.total_chg_yoy != null ? ` (${esc(chg(b.total_chg_yoy, usdM))} in a year)` : ''}.</p>` +
+          bars(ls.slice(0, 8).map(l => ({n: nm(l.iso3), v: l.usd_m, cls: 'pos', s: l.chg_yoy != null ? chg(l.chg_yoy, usdM) : ''})), usdM) +
+          (b.not_published.length ? `<p class="small" style="margin-top:8px">Not published by: ${esc(b.not_published.join(', '))}.</p>` : '') + srcLine(['bis_claims']),
+        after() { const s = $('bisSel'); if (s) s.onchange = e => { st.bisB = e.target.value; render(); }; }
+      };
+    }},
+    target: {tab: 'Euro-area TARGET', build() {
+      const C = Ly.target2; if (!C) return none('target2', 'Euro-area TARGET');
+      const rows = Object.entries(C).map(([iso, e]) => ({iso, ...e})).sort((a, b) => b.eur_m - a.eur_m);
+      const mx = Math.max(...rows.map(r => Math.abs(r.eur_m))), hi = rows[0], lo = rows.at(-1);
+      const eur = v => (v < 0 ? '−€' : '€') + num(Math.abs(v) / 1000, 0) + 'bn';
+      return {
+        title: 'Euro-area TARGET', defaultSel: lo.iso, fit: [-11, 35, 32, 61],
+        finding: `${nm(hi.iso)}'s central bank is owed ${eur(hi.eur_m)} inside the euro system; ${nm(lo.iso)}'s owes ${eur(-lo.eur_m).replace('€', '€')} (${day(hi.as_of)})`,
+        arcs: [], bubbles: [],
+        fill: Object.fromEntries(rows.map(r => [r.iso, `color-mix(in srgb, var(${r.eur_m >= 0 ? '--s2' : '--s3'}) ${Math.round(15 + 70 * Math.abs(r.eur_m) / mx)}%, var(--land))`])),
+        labels: rows.slice(0, 2).map(r => r.iso).concat(rows.slice(-3).map(r => r.iso)),
+        valueFor: iso => C[iso] ? `${eur(C[iso].eur_m)}${C[iso].chg_12m != null ? ` (${chg(C[iso].chg_12m / 1000, x => '€' + num(x, 0) + 'bn')} in 12m)` : ''}` : null,
+        legend: `<h2>Euro-area TARGET balances</h2><p>What each national central bank is owed by (blue) or owes to (brown) the Eurosystem, end of ${esc(day(hi.as_of))}. Deeper colour = larger balance.</p>` +
+          bars(rows.map(r => ({n: nm(r.iso), v: r.eur_m, s: r.chg_12m != null ? chg(r.chg_12m / 1000, x => '€' + num(x, 0) + 'bn') : ''})), eur, {diverge: true}) + srcLine(['target2'])
+      };
+    }},
+  };
+
+  /* ---- country panel: everything the page knows about one country ---- */
+  function facts(iso) {
+    const F = [], add = (l, v, s, ds) => F.push({l, v, s, ds});
+    const g = Ly.cb_gold?.[iso]; if (g) add('Official gold', `${num(g.tonnes, 1)} t`, `${g.chg_12m != null ? chg(g.chg_12m, x => num(x, 1)) + ' t in 12 months · ' : ''}${day(g.as_of)}`, 'cb_gold');
+    const t = Ly.tic?.[iso]; if (t) add('U.S. Treasuries held', `$${num(t.holding_bn, 1)}bn`, `${chg(t.chg_bn, x => '$' + num(x, 1) + 'bn')} since ${day(t.from)} · ${day(t.as_of)}`, 'tic_holders');
+    const i = Ly.imf_credit?.[iso]; if (i) add('Owes the IMF', big(i.usd), `${i.sdr_chg_12m != null ? chg(i.sdr_chg_12m / 1e9, v => 'SDR ' + v.toFixed(2) + 'bn') + ' in 12 months · ' : ''}${day(i.as_of)}`, 'imf_credit');
+    const w = Ly.wb_signed?.[iso]; if (w) add('World Bank agreements signed', big(w.total), `${w.count} in the ${w.window_days} days to ${day(w.as_of)}`, 'wb_lending');
+    const n = Ly.wb_net?.[iso]; if (n) add(`World Bank net flow, FY${n.fy}`, chg(n.net, big), `disbursed ${big(n.gross)}, repaid ${big(n.repay)}`, 'wb_net_flows');
+    const b = Ly.bis?.[iso]; if (b) add('Owed to foreign banks', usdM(b.total_usd_m), `largest lenders: ${b.lenders.slice(0, 3).map(l => nm(l.iso3)).join(', ')} · ${b.quarter}`, 'bis_claims');
+    const asL = Object.entries(Ly.bis || {}).map(([cp, x]) => [cp, x.lenders.find(l => l.iso3 === iso)]).filter(([, l]) => l && l.usd_m).sort((a, c) => c[1].usd_m - a[1].usd_m);
+    if (asL.length) add("Its banks' largest claims", usdM(asL[0][1].usd_m), `on ${asL.slice(0, 3).map(([cp, l]) => `${nm(cp)} ${usdM(l.usd_m)}`).join(', ')} (of the ${Object.keys(Ly.bis).length} borrowers profiled)`, 'bis_claims');
+    const tradeFact = (lyr, label) => { const e = lyr?.partners?.[iso]; if (!e) return; const lastM = day(lyr.months.at(-1)); add(label, e.usd_latest != null ? big(e.usd_latest) : big(e.usd_sum), e.usd_latest != null ? `${lastM}; ${big(e.usd_sum)} over the ${e.months} months with a record` : `none recorded in ${lastM}; total over the ${e.months} months with a record`, 'gold_trade'); };
+    const sw = Ly.swiss_exports; tradeFact(sw, 'Gold received from Switzerland');
+    if (sw && iso === sw.reporter) { const m = D.gold_trade.data.flows.swiss_exports.months.at(-1); add('Gold exports', big(m.world_usd), day(m.period), 'gold_trade'); }
+    const ii = Ly.india_imports; tradeFact(ii, 'Gold sent to India');
+    if (ii && iso === ii.reporter) { const m = D.gold_trade.data.flows.india_imports.months.at(-1); add('Gold imports', big(m.world_usd), day(m.period), 'gold_trade'); }
+    const O = Ly.oil || {};
+    if (O[iso]) { const o = O[iso], p = o.partners[0]; add('Crude oil imports', big(o.world_usd), `${o.frequency === 'annual' ? o.period + ' (annual)' : day(o.period)}${p ? ` · top origin ${nm(p.iso3)} ${pct(p.usd, o.world_usd)}%` : ''}`, 'oil_trade'); }
+    Object.entries(O).forEach(([imp, o]) => { const p = o.partners.find(q => q.iso3 === iso); if (p) add(`Crude sold to ${nm(imp)}`, big(p.usd), `${pct(p.usd, o.world_usd)}% of its imports · ${o.frequency === 'annual' ? o.period + ' (annual)' : day(o.period)}`, 'oil_trade'); });
+    const tg = Ly.target2?.[iso]; if (tg) add('TARGET balance', (tg.eur_m < 0 ? '−€' : '€') + num(Math.abs(tg.eur_m) / 1000, 0) + 'bn', `${tg.chg_12m != null ? chg(tg.chg_12m / 1000, x => '€' + num(x, 0) + 'bn') + ' in 12 months · ' : ''}${day(tg.as_of)}`, 'target2');
+    return F;
+  }
+  const known = Object.keys(G.anchors).filter(k => facts(k).length).sort((a, b) => nm(a).localeCompare(nm(b)));
+  function showCountry(iso) {
+    const el = $('country');
+    const F = iso ? facts(iso) : [];
+    el.innerHTML = `<label class="small" for="csel">Country</label> <select id="csel"><option value="">Choose a country…</option>${known.map(k => `<option value="${esc(k)}" ${k === iso ? 'selected' : ''}>${esc(nm(k))}</option>`).join('')}</select>` +
+      (iso ? `<h2 style="margin-top:10px">${esc(NM[iso] || iso)}</h2>${F.length ? `<div class="facts">${F.map(f => `<div class="fact"><span class="fl">${esc(f.l)}</span><span class="fv">${esc(f.v)}</span><span class="fs">${esc(f.s)} · <a href="#ds-${esc(f.ds)}">source</a></span></div>`).join('')}</div>` : '<p>No figures for this country in the datasets on this page.</p>'}` : '<p style="margin-top:10px">Click a country on the map.</p>');
+    $('csel').onchange = e => select(e.target.value || null);
+  }
+  function select(iso) {
+    st.sel = iso;
+    if (st.layer === 'bis' && iso && Ly.bis?.[iso] && iso !== st.bisB) { st.bisB = iso; render(true); return; }
+    if (st.layer === 'oil' && iso && Ly.oil?.[iso] && st.oilImp !== iso) { st.oilImp = iso; render(true); return; }
+    land.querySelectorAll('path.c').forEach(p => p.classList.toggle('sel', p.dataset.k === iso));
+    showCountry(iso);
+  }
+
+  /* ---- draw ---- */
+  let cur = null;
+  function drawOverlay() {
+    if (!cur) return;
+    const t = T(), P = iso => { const a = PA[iso]; return a ? [a[0] * t.k + t.tx, a[1] * t.k + t.ty] : null; };
+    let g = '';
+    const vmax = Math.max(1e-12, ...cur.arcs.map(a => a.v));
+    cur.arcs.forEach((a, i) => {
+      const p0 = P(a.from), p1 = P(a.to); if (!p0 || !p1 || a.from === a.to) return;
+      const dx = p1[0] - p0[0], dy = p1[1] - p0[1], dist = Math.hypot(dx, dy) || 1;
+      let nx = -dy / dist, ny = dx / dist; if (ny > 0) { nx = -nx; ny = -ny; }
+      const c = [(p0[0] + p1[0]) / 2 + nx * dist * .22, (p0[1] + p1[1]) / 2 + ny * dist * .22];
+      const d = `M${p0[0].toFixed(1)},${p0[1].toFixed(1)}Q${c[0].toFixed(1)},${c[1].toFixed(1)} ${p1[0].toFixed(1)},${p1[1].toFixed(1)}`;
+      g += `<path class="arc ${a.cls || ''}" d="${d}" stroke-width="${(1.2 + 11 * a.v / vmax).toFixed(1)}" data-a="${i}"/><path class="flow" d="${d}"/>`;
+    });
+    const bs = cur.bubbles || [], bmax = Math.max(1e-12, ...bs.map(b => Math.abs(b.v))), rmax = Math.max(10, Math.min(30, W / 36));
+    bs.map((b, i) => [b, i]).sort((x, y) => Math.abs(y[0].v) - Math.abs(x[0].v)).forEach(([b, i]) => {
+      const p = P(b.iso); if (!p) return;
+      g += `<circle class="bub ${b.cls}" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${Math.max(2.5, rmax * Math.sqrt(Math.abs(b.v) / bmax)).toFixed(1)}" data-b="${i}"/>`;
+    });
+    Object.entries(cur.fill || {}).forEach(([iso, f]) => { if (WORLD[iso]) return; const p = P(iso); if (p) g += `<circle class="bub" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="6" style="fill:${f};fill-opacity:1;stroke:var(--ink)" data-k="${esc(iso)}"/>`; });
+    (cur.hubs || []).forEach(iso => { const p = P(iso); if (p) g += `<circle class="hub" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="5"/>`; });
+    if (W > 420) { const boxes = []; [...new Set(cur.labels || [])].forEach(iso => { const p = P(iso); if (!p) return; const txt = nm(iso), w = txt.length * 6.8 + 4, x = p[0] + 8, y = p[1] - 7;
+      const bb = [x, y - 12, x + w, y + 3]; if (x + w > W - 50 || boxes.some(o => bb[0] < o[2] && bb[2] > o[0] && bb[1] < o[3] && bb[3] > o[1])) return; boxes.push(bb);
+      g += `<text class="ml" x="${x.toFixed(1)}" y="${y.toFixed(1)}">${esc(txt)}</text>`; }); }
+    ov.innerHTML = g;
+  }
+  function render(keep) {
+    cur = LAYERS[st.layer].build();
+    $('headline').textContent = cur.finding;
+    $('legend').innerHTML = cur.legend;
+    $('legend').querySelectorAll('[data-seg]').forEach(btn => btn.onclick = () => { st[btn.dataset.seg] = btn.dataset.v; if (btn.dataset.seg === 'oilImp') st.sel = null; render(); });
+    cur.after?.();
+    if (!keep) st.sel = cur.defaultSel || st.sel;
+    land.querySelectorAll('path.c').forEach(p => { const f = cur.fill?.[p.dataset.k]; p.style.fill = f || ''; p.classList.toggle('dim', !!cur.fill && !f && st.layer === 'target'); p.classList.toggle('sel', p.dataset.k === st.sel); });
+    showCountry(st.sel);
+    $('tabs').querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.layer === st.layer)));
+    drawOverlay();
+  }
+  $('tabs').innerHTML = Object.entries(LAYERS).map(([k, l]) => `<button type="button" role="tab" data-layer="${k}" aria-selected="${k === st.layer}">${esc(l.tab)}</button>`).join('');
+  $('tabs').querySelectorAll('button').forEach(b => b.onclick = () => { st.layer = b.dataset.layer; st.sel = null; view.z = 1; view.px = view.py = 0; render(); if (cur.fit) fitTo(...cur.fit); else place(); });
+
+  /* ---- interaction: drag to pan, pinch / ctrl+wheel / buttons to zoom, tap to select ---- */
+  const ptrs = new Map(); let drag = null, moved = false, pinch = null, downT = null;
+  const rel = e => { const r = box.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const tipFor = el => { if (!el || !cur) return null; if (el.dataset.a) return cur.arcs[+el.dataset.a]?.tip; if (el.dataset.b) return cur.bubbles[+el.dataset.b]?.tip; if (el.dataset.k) { const v = cur.valueFor?.(el.dataset.k); return `<b>${esc(nm(el.dataset.k))}</b>${v ? '<br>' + esc(v) : ''}`; } return null; };
+  box.addEventListener('pointerdown', e => {
+    if (e.target.closest('.zoom')) return;
+    ptrs.set(e.pointerId, rel(e)); downT = e.target; moved = false;
+    if (ptrs.size === 1) drag = {p: rel(e), px: view.px, py: view.py};
+    if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = {d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: view.z}; drag = null; }
+    box.setPointerCapture(e.pointerId);
+  });
+  box.addEventListener('pointermove', e => {
+    if (ptrs.has(e.pointerId)) {
+      ptrs.set(e.pointerId, rel(e));
+      if (pinch && ptrs.size === 2) { const [a, b] = [...ptrs.values()]; moved = true; zoomAt(pinch.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d / view.z, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); return; }
+      if (drag) { const p = rel(e), dx = p[0] - drag.p[0], dy = p[1] - drag.p[1]; if (Math.abs(dx) + Math.abs(dy) > 4) { moved = true; box.classList.add('drag'); } if (moved) { view.px = drag.px + dx; view.py = drag.py + dy; place(); tip.style.display = 'none'; } }
+      return;
+    }
+    const h = tipFor(e.target); if (!h) { tip.style.display = 'none'; return; }
+    const p = rel(e); tip.innerHTML = h; tip.style.display = 'block';
+    tip.style.left = Math.min(W - tip.offsetWidth - 6, p[0] + 14) + 'px'; tip.style.top = Math.max(6, Math.min(H - tip.offsetHeight - 6, p[1] + 14)) + 'px';
+  });
+  const end = e => {
+    if (!ptrs.has(e.pointerId)) return; ptrs.delete(e.pointerId); box.classList.remove('drag');
+    if (!moved && ptrs.size === 0 && e.type === 'pointerup' && downT) {
+      const a = downT.dataset?.a, b = downT.dataset?.b, k = downT.dataset?.k;
+      const iso = a != null ? cur.arcs[+a]?.iso : b != null ? cur.bubbles[+b]?.iso : k;
+      if (iso) select(iso);
+      if (e.pointerType !== 'mouse') { const h = tipFor(downT); if (h) { const p = rel(e); tip.innerHTML = h; tip.style.display = 'block'; tip.style.left = Math.min(W - tip.offsetWidth - 6, p[0] + 10) + 'px'; tip.style.top = Math.max(6, p[1] - tip.offsetHeight - 10) + 'px'; } }
+    }
+    if (ptrs.size < 2) pinch = null; if (ptrs.size === 0) drag = null;
+  };
+  box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
+  box.addEventListener('pointerleave', () => { if (!ptrs.size) tip.style.display = 'none'; });
+  box.addEventListener('wheel', e => { if (!(e.ctrlKey || e.metaKey)) return; e.preventDefault(); const p = rel(e); zoomAt(Math.exp(-e.deltaY * .002), p[0], p[1]); }, {passive: false});
+  box.addEventListener('dblclick', e => { const p = rel(e); zoomAt(2, p[0], p[1]); });
+  $('zin').onclick = () => zoomAt(1.6, W / 2, H / 2); $('zout').onclick = () => zoomAt(1 / 1.6, W / 2, H / 2); $('zreset').onclick = () => { view.z = 1; view.px = view.py = 0; place(); };
+
+  render();
+  const ro = new ResizeObserver(resize); ro.observe(box);
+});
+
 /* ================= header ================= */
 panel('kpis', el => {
   const k = [];
@@ -351,8 +717,8 @@ panel('kpis', el => {
   el.innerHTML = k.map(([l, v, c]) => `<div class="kpi"><div class="l">${esc(l)}</div><div class="v">${esc(v)}</div><div class="c">${esc(c)}</div></div>`).join('');
   if (ok('srf') && ok('on_rrp')) {
     const s = D.srf.data.points.at(-1), r = D.on_rrp.data.points.at(-1);
-    if (s[1] > 0) $('headline').textContent = `Banks and dealers borrowed ${big(s[1])} from the Fed's repo backstop on ${day(s[0])}, with the reverse-repo cushion at ${big(r[1])}`;
-    else if (nl.length > 4) $('headline').textContent = `Net dollar liquidity ${nl.at(-1)[1] >= nl.at(-5)[1] ? 'rose' : 'fell'} ${usdM(Math.abs(nl.at(-1)[1] - nl.at(-5)[1]))} in four weeks`;
+    if (s[1] > 0) $('plumb-finding').textContent = `Banks and dealers borrowed ${big(s[1])} from the Fed's repo backstop on ${day(s[0])}, with the reverse-repo cushion at ${big(r[1])}`;
+    else if (nl.length > 4) $('plumb-finding').textContent = `Net dollar liquidity ${nl.at(-1)[1] >= nl.at(-5)[1] ? 'rose' : 'fell'} ${usdM(Math.abs(nl.at(-1)[1] - nl.at(-5)[1]))} in four weeks`;
   }
   const st = Object.values(D).reduce((a, d) => (a[d.status] = (a[d.status] || 0) + 1, a), {});
   $('buildmeta').textContent = `Built ${S.built_at.replace('T', ' ').replace('Z', ' UTC')} from ${Object.keys(D).length} official datasets: ${st.ok || 0} current, ${st.stale || 0} stale, ${(st.error || 0) + (st.withheld || 0)} unavailable or withheld.`;

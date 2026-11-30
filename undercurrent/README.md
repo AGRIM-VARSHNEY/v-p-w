@@ -3,13 +3,29 @@
 The money flows under the price, read straight from the official publishers that record them.
 
 Oil-tanker trackers show traders where physical barrels are going before the price reflects it.
-Undercurrent does the same for the money system, using only official, verifiable releases:
+Undercurrent does the same for the money system, using only official, verifiable releases.
+
+The page opens on an **interactive world map** with seven layers. Click any country for everything the
+data says about it; drag to pan, use the buttons, pinch or Ctrl/⌘-scroll to zoom.
+
+| Map layer | What it shows |
+|---|---|
+| Gold shipments | Swiss gold exports by destination and India's gold imports by origin, as flow lines (latest month or 12 months) |
+| Crude oil | Crude imports of China, India, the U.S., Japan and South Korea by origin |
+| Central-bank gold | Official gold holdings and 12-month change by country |
+| Who holds U.S. debt | Treasury holdings by country and their change |
+| IMF & World Bank lending | IMF credit outstanding, World Bank agreements signed, World Bank net flows |
+| Bank exposure | Which countries' banks have lent to a chosen borrower (BIS) |
+| Euro-area TARGET | Each euro-area central bank's claim on or liability to the Eurosystem |
+
+Below the map, the full charts:
 
 | Section | What it tracks | Why traders watch it | Publisher |
 |---|---|---|---|
 | **Dollar plumbing** | Fed balance sheet, bank reserves, Treasury cash account (TGA), overnight reverse repo, Standing Repo Facility, SOFR vs the Fed's rate band, discount window, dollar swap lines | Liquidity leaving or entering the banking system; funding stress shows up here first | Federal Reserve (H.4.1), NY Fed, U.S. Treasury |
 | **Who buys U.S. debt** | Foreign holdings by country (TIC), Treasuries held at the NY Fed for foreign central banks (weekly), every note/bond auction's bidder split | Foreign demand for Treasuries and how well auctions are absorbed | U.S. Treasury, Federal Reserve |
 | **Gold** | Central-bank gold holdings by country, Swiss gold exports by destination, India's gold imports by origin, COMEX positioning, GLD ETF holdings | Who is accumulating physical gold and where it is shipped | IMF, UN Comtrade, CFTC, SPDR issuer |
+| **Oil** | Crude imports of the five largest importers by origin, with the year-earlier comparison | Where crude is actually bought, from customs records | UN Comtrade |
 | **Lending to countries** | IMF credit outstanding by member, every World Bank loan/credit signed, World Bank net flows, which countries' banks are exposed to each borrower | Sovereign stress, bailouts, contagion paths | IMF, World Bank, BIS |
 | **Euro-area flows** | TARGET balances by national central bank since 2008 | Money moving between euro-area banking systems (capital flight shows here) | ECB |
 | **Positioning** | Net positions of managed money, swap dealers and producers in gold, silver, copper, WTI crude, with 3-year percentile | Crowded trades | CFTC |
@@ -33,6 +49,12 @@ This is enforced in code, not left to discipline:
   "est." and rankings use the customs value instead. ECB provisional/estimated observation flags are kept.
 - **Staleness is detected.** Each dataset has the window its release normally arrives in; anything older
   is flagged *stale* rather than presented as current.
+- **Map joins use codes, not guesses.** Each record is placed using the country code its publisher ships
+  (IMF/Comtrade alpha-3, BIS/ECB/World Bank alpha-2). The only name-based join is Treasury's TIC table,
+  written out as an explicit list in `undercurrent/geo.py`. Institutions (BIS, IMF, ECB), regional loans and
+  codes such as Comtrade's "Other Asia, nes" are listed as not placed rather than pinned to a country.
+- **Flow lines are labelled for what they are:** they join the two countries named in a customs record; they
+  are not shipping routes.
 - **Cross-publisher checks.** The Treasury's TGA balance (Daily Treasury Statement) is compared with the
   Fed's H.4.1 figure for the same Wednesday, and the NY Fed's ON RRP results with the H.4.1 line. Differences
   are reported, never "corrected".
@@ -60,7 +82,7 @@ python -m undercurrent render --public --to share  # shareable copy with restric
 python -m pytest -q tests                        # offline tests; fixtures are trimmed real responses
 ```
 
-A full build makes about 60 requests and takes 5 to 7 minutes, almost all of it UN Comtrade's public
+A full build makes about 100 requests and takes 9 to 10 minutes, almost all of it UN Comtrade's public
 endpoint, which allows one month per request and rate-limits to roughly one request every few seconds.
 
 ### Automatic refresh
@@ -82,7 +104,8 @@ variable `UNDERCURRENT_PAGES=true`. Scheduled runs only fire on the default bran
 | `cb_gold`, `imf_credit` | `api.imf.org/external/sdmx/3.0` (IL `RGV_REVS`; FA `CLIMF_USD`/`CLIMF_XDR`) | monthly |
 | `bis_claims` | `stats.bis.org/api/v2` (`WS_CBS_PUB`, ultimate-risk basis) | quarterly |
 | `target2` | `data-api.ecb.europa.eu` (`TGB`) | monthly |
-| `gold_trade` | `comtradeapi.un.org/public/v1/preview` (HS 7108) | monthly |
+| `gold_trade`, `oil_trade` | `comtradeapi.un.org/public/v1/preview` (HS 7108 gold; HS 2709 crude) | monthly (China and Korea crude: annual, see below) |
+| `countries` | `api.worldbank.org/v2/country` (ISO codes, capital coordinates) | reference |
 | `wb_lending`, `wb_net_flows` | `financesonefiles.worldbank.org` (DS00047, DS00001, DS00044) | monthly / fiscal year |
 | `gld` | `api.spdrgoldshares.com` historical archive | daily — **not redistributable**, withheld by `--public` |
 
@@ -98,10 +121,20 @@ redistribution needs written consent, so it is excluded from public builds.
 - **Fed H.8 (weekly commercial-bank balance sheets)** returned empty files from the Data Download Program
   during development, so bank-level deposits and loans are not yet included.
 - **U.S. Census trade data** (e.g. monthly U.S. gold imports) now requires a free API key; not included.
-- **Oil.** The tanker-tracking idea needs AIS ship data, which is commercial. EIA's weekly petroleum data is
-  official and free with a key; it would be the natural next module.
+- **Oil.** Live tanker positions need AIS data, which is commercial (Kpler offers a connector, but its cargo
+  volumes are model estimates). Customs records via UN Comtrade are used instead. China reports crude imports
+  to Comtrade only annually and South Korea's monthly data runs about a year behind, so both are shown as
+  calendar-year totals, labelled as such. EIA's weekly U.S. petroleum data (free key) would be a good addition.
 - **TIC custody attribution.** Holdings are assigned to the custody country, not necessarily the owner's
   (Treasury's own caveat, shown on the dashboard).
+
+## Map geometry
+
+`site/vendor/` holds Natural Earth 1:110m country shapes (via the `world-atlas` npm package) and the ISO 3166
+code table (via `i18n-iso-countries`), with versions and SHA-256 recorded in `site/vendor/manifest.json`.
+Regenerate with `python tools/vendor_geo.py`. Shapes that cross the antimeridian are split so the flat
+Equal Earth projection draws them correctly. Places too small for the 1:110m map (Singapore, Hong Kong,
+Luxembourg, the Cayman Islands…) are marked at their capital using World Bank coordinates.
 
 ## Layout
 
@@ -112,8 +145,11 @@ undercurrent/
     model.py       publishers and licences; Dataset; staleness rules
     sources/       one module per publisher
     derive.py      net liquidity, cross-checks, COT percentiles, factual readings
+    geo.py         joins every dataset to ISO country codes for the map
     build.py       runs every source, writes snapshot.json and the self-contained index.html
-  site/index.html  dashboard template (the build embeds the snapshot into it)
+  site/index.html  map + dashboard template (the build embeds the snapshot and map geometry into it)
+  site/vendor/     map geometry and ISO code table, pinned and hashed
+  tools/           vendor_geo.py regenerates site/vendor
   tests/           offline tests with trimmed real responses
 ```
 

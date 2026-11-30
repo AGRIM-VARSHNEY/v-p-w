@@ -15,7 +15,7 @@ USER_AGENT = "undercurrent/0.1 (open-data research client)"
 # Minimum seconds between requests to the same host. Comtrade's public preview
 # endpoint answers HTTP 429 when called faster than a few seconds apart.
 HOST_MIN_INTERVAL = {
-    "comtradeapi.un.org": 6.0,
+    "comtradeapi.un.org": 4.0,
     "api.imf.org": 1.0,
     "stats.bis.org": 1.0,
     "www.federalreserve.gov": 0.5,

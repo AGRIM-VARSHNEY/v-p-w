@@ -140,3 +140,47 @@ def test_make_public_withholds_restricted_sources_and_their_readings():
 def test_ordinal():
     assert [derive.ordinal(x) for x in (1, 2, 3, 4, 11, 12, 13, 21, 22, 20.5, 42, 101, 111)] == [
         "1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "21st", "42nd", "101st", "111th"]
+
+
+def test_antimeridian_split_keeps_rings_on_the_map():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("vg", Path(__file__).parent.parent / "tools" / "vendor_geo.py")
+    vg = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(vg)
+    # A square straddling 180°, stored the way Natural Earth does it (jumping from +180 to -180).
+    ring = [(178.0, 60.0), (180.0, 60.0), (-180.0, 60.0), (-178.0, 60.0), (-178.0, 62.0), (-180.0, 62.0), (180.0, 62.0), (178.0, 62.0)]
+    pieces = vg.split_antimeridian([[ring]])
+    assert len(pieces) == 2
+    for poly in pieces:
+        xs = [x for x, _ in poly[0]]
+        assert min(xs) >= -180 and max(xs) <= 180
+        assert max(xs) - min(xs) <= 2.0001  # no stripe across the map
+
+
+def test_geo_joins_by_code_and_lists_what_it_cannot_place():
+    from undercurrent import geo
+
+    countries = ds(id="countries", source="worldbank", data={"countries": {
+        "SGP": {"iso2": "SG", "name": "Singapore", "lon": 103.85, "lat": 1.29},
+        "XKX": {"iso2": "XK", "name": "Kosovo", "lon": 20.9, "lat": 42.6},
+    }})
+    imf = ds(id="imf_credit", source="imf", data={"members": [
+        {"code": "KOS", "name": "Kosovo, Republic of", "usd": 1.0, "sdr_chg_12m": None, "as_of": "2026-10"},
+        {"code": "ARG", "name": "Argentina", "usd": 5.0, "sdr_chg_12m": 1.0, "as_of": "2026-10"},
+    ]})
+    gold = ds(id="cb_gold", source="imf", data={"entities": [
+        {"code": "BIS", "name": "Bank for International Settlements (BIS)", "value": 317.0, "chg_12m": 162.0, "chg_1m": 0.0, "as_of": "2026-10"},
+        {"code": "SGP", "name": "Singapore", "value": 200.0, "chg_12m": 0.0, "chg_1m": 0.0, "as_of": "2026-10"},
+    ]})
+    tic = ds(id="tic_holders", source="ticdata", data={"months": ["2025-09", "2026-09"], "rows": [
+        {"name": "Korea, South", "aggregate": False, "values": [140.0, 142.0]},
+        {"name": "Atlantis", "aggregate": False, "values": [1.0, 2.0]},
+    ]})
+    g = geo.build({"countries": countries, "imf_credit": imf, "cb_gold": gold, "tic_holders": tic})
+    assert set(g["layers"]["imf_credit"]) == {"XKX", "ARG"}  # KOS joined through the explicit equivalence
+    assert g["anchors"]["SGP"]["from"].startswith("capital")  # too small for the 1:110m map
+    assert g["anchors"]["ARG"]["from"] == "shape"
+    assert "Bank for International Settlements (BIS)" in g["unplaced"]["cb_gold"]  # institution, not guessed
+    assert g["layers"]["tic"]["KOR"]["chg_bn"] == 2.0
+    assert g["unplaced"]["tic_holders"] == ["Atlantis"]

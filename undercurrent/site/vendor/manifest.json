@@ -1,0 +1,31 @@
+{
+  "world-atlas": {
+    "version": "2.0.2",
+    "url": "https://registry.npmjs.org/world-atlas/-/world-atlas-2.0.2.tgz",
+    "final_url": "https://registry.npmjs.org/world-atlas/-/world-atlas-2.0.2.tgz",
+    "status": 200,
+    "retrieved_at": "2026-11-30T08:54:49Z",
+    "sha256": "032e7765f2ce00edaeafec23ff22bc3b77e42987c257da944cc585b452c05b97",
+    "bytes": 2277546,
+    "content_type": "application/octet-stream"
+  },
+  "i18n-iso-countries": {
+    "version": "7.14.0",
+    "url": "https://registry.npmjs.org/i18n-iso-countries/-/i18n-iso-countries-7.14.0.tgz",
+    "final_url": "https://registry.npmjs.org/i18n-iso-countries/-/i18n-iso-countries-7.14.0.tgz",
+    "status": 200,
+    "retrieved_at": "2026-11-30T08:54:49Z",
+    "sha256": "bb418ebfb965789fcfbcce7dee59888d901ef64b03601da78b2e224cd6f5825c",
+    "bytes": 170766,
+    "content_type": "application/octet-stream"
+  },
+  "outputs": {
+    "world-110m.json": "Natural Earth 1:110m countries from world-atlas, keyed by ISO alpha-3 via the ISO numeric code; coordinates rounded to 0.01\u00b0; anchor = area centroid of the largest polygon.",
+    "iso3166.json": "ISO 3166-1 alpha-3 -> alpha-2, numeric, English name (i18n-iso-countries).",
+    "shapes_without_iso_code": [
+      "N. Cyprus",
+      "Somaliland",
+      "Kosovo"
+    ]
+  }
+}
