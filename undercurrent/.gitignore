@@ -5,3 +5,5 @@ __pycache__/
 .pytest_cache/
 # Local run history (the scheduled GitHub job keeps history on the undercurrent-history branch).
 history/
+# Cached UN Comtrade responses for older months (see sources/comtrade.py).
+.cache/

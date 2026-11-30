@@ -40,6 +40,7 @@ class FetchRecord:
     sha256: str
     bytes: int
     content_type: str | None
+    cached_at: str | None = None  # set when this response was served from the local cache, not re-fetched
 
     def to_dict(self) -> dict:
         return asdict(self)

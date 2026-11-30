@@ -110,6 +110,16 @@ def observations(ds_id: str, data: dict) -> list[tuple[str, str, float]]:
         for fy, rows in data.get("by_fy", {}).items():
             for r in rows:
                 _pts(f"wb_net/{r['country']}", [[f"FY{fy}", r["net"]]], o)
+    elif ds_id in ("yields", "dollar", "commodity_prices"):
+        for key, ser in data.get("series", {}).items():
+            _pts(f"{ds_id}/{key}", ser["points"], o)
+    elif ds_id == "fdic_banks":
+        for g, rows in data.get("groups", {}).items():
+            for r in rows:
+                for k in list(data.get("fields", {})) + ["unrealized", "banks"]:
+                    _pts(f"fdic/{g}/{k}", [[r["quarter"], r.get(k)]], o)
+        for m in data.get("movers", []):
+            _pts(f"fdic/bank/{m['cert']}/dep", [[data["movers_quarters"][-1], m["dep"]], [data["movers_quarters"][0], m["dep_prev"]]], o)
     # 'countries' is reference metadata, not a time series.
     seen, out = set(), []
     for s, p, v in o:
@@ -186,9 +196,11 @@ def summarise(d: dict, prev: dict | None, manifest: dict, first_run: bool) -> di
         periods = sorted({p for _, p, _ in ch["new"]})
         datasets.append({
             "id": ds_id,
+            "newly_tracked": bool(prev) and not (prev["datasets"].get(ds_id) or {}).get("n_obs"),
             "new": len(ch["new"]),
             "revised": len(ch["revised"]),
             "new_periods": periods[-3:],
+            "n_periods": len(periods),
             "revisions": [{"s": s, "p": p, "v": v, "prev": pv} for s, p, v, pv in ch["revised"][:5]],
         })
     status_changes = []

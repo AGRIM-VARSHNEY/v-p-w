@@ -30,6 +30,8 @@ Below the map, the full charts:
 | **Gold** | Central-bank gold holdings by country, Swiss gold exports by destination, India's gold imports by origin, COMEX positioning, GLD ETF holdings | Who is accumulating physical gold and where it is shipped | IMF, UN Comtrade, CFTC, SPDR issuer |
 | **Oil** | Crude imports of the five largest importers by origin, with the year-earlier comparison | Where crude is actually bought, from customs records | UN Comtrade |
 | **Lending to countries** | IMF credit outstanding by member, every World Bank loan/credit signed, World Bank net flows, which countries' banks are exposed to each borrower | Sovereign stress, bailouts, contagion paths | IMF, World Bank, BIS |
+| **Banks** | Every FDIC-insured bank's call report: deposits, uninsured share, Home Loan Bank borrowing, unrealized securities losses (banks above and below $100bn), and which $10bn+ banks gained or lost deposits | Deposit flight and paper losses are how bank runs start | FDIC |
+| **Prices** | Treasury yields (daily), the Fed's dollar indexes (daily), gold, Brent, WTI, copper and silver (monthly averages) | Context for every flow: is the flow moving with the price, or ahead of it? | Federal Reserve (H.15, H.10), IMF |
 | **Euro-area flows** | TARGET balances by national central bank since 2008 | Money moving between euro-area banking systems (capital flight shows here) | ECB |
 | **Positioning** | Net positions of managed money, swap dealers and producers in gold, silver, copper, WTI crude, with 3-year percentile | Crowded trades | CFTC |
 
@@ -59,8 +61,11 @@ This is enforced in code, not left to discipline:
 - **Flow lines are labelled for what they are:** they join the two countries named in a customs record; they
   are not shipping routes.
 - **Cross-publisher checks.** The Treasury's TGA balance (Daily Treasury Statement) is compared with the
-  Fed's H.4.1 figure for the same Wednesday, and the NY Fed's ON RRP results with the H.4.1 line. Differences
-  are reported, never "corrected".
+  Fed's H.4.1 figure for the same Wednesday, the NY Fed's ON RRP results with the H.4.1 line, and the customs
+  value per ounce of Swiss gold exports (measured weights only) with the IMF's gold price. Differences are
+  reported, never "corrected".
+- **Caveats sit next to the numbers they qualify:** customs records shipments, not purchases (vaulting); crude
+  origin is as declared to customs; Standing Repo use clusters at month-ends (shown from the dates themselves).
 - **Readings are facts, not calls.** The "What the data says" list is computed from the data (changes,
   ranks, percentiles). It contains no forecasts or recommendations.
 
@@ -86,8 +91,20 @@ python -m undercurrent history export 'cot/gold/*' --as-known-on 2026-11-20 --cs
 python -m pytest -q tests                        # offline tests; fixtures are trimmed real responses
 ```
 
-A full build makes about 100 requests and takes 9 to 10 minutes, almost all of it UN Comtrade's public
-endpoint, which allows one month per request and rate-limits to roughly one request every few seconds.
+A first build makes about 130 requests and takes 10 to 12 minutes, almost all of it UN Comtrade's public
+endpoint, which allows one month per request and rate-limits hard. Months at least four months old are
+then cached in `.cache/` and re-used for up to 35 days (`--no-cache` to disable); each re-used response keeps
+its original retrieval time and SHA-256 and is marked as cached on the page.
+
+### Do the flows lead prices?
+
+`undercurrent/research.py` tests whether each flow signal leads its price: Fed net liquidity → 10-year
+yield and the dollar; foreign official custody → 10-year yield; bank reserves → 2-year yield; funds'
+futures positioning in gold, WTI, copper and silver → the price. Each signal is used only after its
+publisher releases it, windows do not overlap, correlation is Spearman, p-values come from 2,000 shuffles,
+and a result counts only if it survives a Bonferroni correction for the number of tests. The page shows
+the result whatever it is, including "no evidence". It uses today's vintage of the data; the point-in-time
+history replaces that as it accumulates.
 
 ### History and backtesting
 
@@ -129,6 +146,9 @@ variable `UNDERCURRENT_PAGES=true`. Scheduled runs only fire on the default bran
 | `target2` | `data-api.ecb.europa.eu` (`TGB`) | monthly |
 | `gold_trade`, `oil_trade` | `comtradeapi.un.org/public/v1/preview` (HS 7108 gold; HS 2709 crude) | monthly (China and Korea crude: annual, see below) |
 | `countries` | `api.worldbank.org/v2/country` (ISO codes, capital coordinates) | reference |
+| `yields`, `dollar` | `www.federalreserve.gov/datadownload` (H.15 Treasury constant maturities; H.10 daily indexes) | daily |
+| `commodity_prices` | `api.imf.org` (IMF.RES PCPS: gold, Brent, WTI, copper, silver; USD) | monthly averages |
+| `fdic_banks` | `api.fdic.gov/banks/financials` (call reports, summed by the API; $10bn+ banks individually) | quarterly |
 | `wb_lending`, `wb_net_flows` | `financesonefiles.worldbank.org` (DS00047, DS00001, DS00044) | monthly / fiscal year |
 | `gld` | `api.spdrgoldshares.com` historical archive | daily — **not redistributable**, withheld by `--public` |
 
@@ -142,7 +162,9 @@ redistribution needs written consent, so it is excluded from public builds.
 - **Treasury auction results lag in FiscalData.** The auctions dataset lists recent auctions before their
   results are loaded; those rows are skipped and the dataset is flagged stale until results arrive.
 - **Fed H.8 (weekly commercial-bank balance sheets)** returned empty files from the Data Download Program
-  during development, so bank-level deposits and loans are not yet included.
+  during development. Bank-level data comes from FDIC call reports instead, which are quarterly.
+- **EIA (daily oil prices, weekly U.S. inventories)** needs a free key passed in the URL; not included here.
+  Oil prices come from the IMF's monthly averages.
 - **U.S. Census trade data** (e.g. monthly U.S. gold imports) now requires a free API key; not included.
 - **Oil.** Live tanker positions need AIS data, which is commercial (Kpler offers a connector, but its cargo
   volumes are model estimates). Customs records via UN Comtrade are used instead. China reports crude imports

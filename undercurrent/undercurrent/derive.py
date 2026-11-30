@@ -9,7 +9,9 @@ Rules:
 
 from __future__ import annotations
 
+import calendar
 import re
+from datetime import date, timedelta
 from typing import Iterable
 
 from .model import Dataset
@@ -84,6 +86,65 @@ def reconcile_rrp(h41: Dataset | None, nyfed: Dataset | None) -> dict | None:
         "unit": "USD millions",
         "what": "H.4.1 reverse repos 'Others' (Wednesday level) compared with the NY Fed ON RRP amount accepted that Wednesday.",
         **out,
+    }
+
+
+def weekdays_left_in_month(d: date) -> int:
+    """Monday-to-Friday days after `d` in its month (public holidays are not excluded)."""
+    last = date(d.year, d.month, calendar.monthrange(d.year, d.month)[1])
+    return sum(1 for i in range(1, (last - d).days + 1) if (d + timedelta(days=i)).weekday() < 5)
+
+
+def srf_calendar(srf: Dataset | None) -> dict | None:
+    """Where the largest Standing Repo Facility take-ups fall relative to month-end."""
+    if not srf or srf.status == "error" or not srf.data.get("points"):
+        return None
+    pts = srf.data["points"]
+    top = sorted((p for p in pts if p[1] > 0), key=lambda p: -p[1])[:10]
+    rows = [{"date": d, "usd": v, "weekdays_left": weekdays_left_in_month(date.fromisoformat(d)),
+             "quarter_end_month": int(d[5:7]) in (3, 6, 9, 12)} for d, v in top]
+    last = pts[-1]
+    return {
+        "top": rows,
+        "near_month_end": sum(1 for r in rows if r["weekdays_left"] <= 1),
+        "latest": {"date": last[0], "usd": last[1], "weekdays_left": weekdays_left_in_month(date.fromisoformat(last[0]))},
+        "rule": "'Near month-end' = the last or second-to-last weekday (Monday to Friday) of the month; public holidays are not excluded.",
+    }
+
+
+TROY_OZ_PER_KG = 1000 / 31.1034768
+
+
+def check_gold_unit_value(gold: Dataset | None, prices: Dataset | None, tol_pct: float = 5.0) -> dict | None:
+    """Swiss customs value per ounce of exported gold vs the IMF's monthly gold price.
+
+    Uses only partner rows whose weight UN Comtrade reports as measured (not estimated)."""
+    if not gold or not prices or gold.status == "error" or prices.status == "error":
+        return None
+    flow = gold.data.get("flows", {}).get("swiss_exports")
+    px = dict(prices.data.get("series", {}).get("gold", {}).get("points", []))
+    if not flow or not px:
+        return None
+    rows = []
+    for m in flow["months"]:
+        sel = [p for p in m["partners"] if p["kg"] and p["usd"] and not p["kg_estimated"]]
+        usd, kg = sum(p["usd"] for p in sel), sum(p["kg"] for p in sel)
+        if kg and m["period"] in px:
+            implied = usd / (kg * TROY_OZ_PER_KG)
+            rows.append([m["period"], round(implied, 2), round(px[m["period"]], 2), round(100 * (implied / px[m["period"]] - 1), 2)])
+    if not rows:
+        return None
+    return {
+        "id": "check_gold_price",
+        "title": "Gold: Swiss customs value per ounce vs IMF gold price",
+        "what": "Customs value ÷ measured net weight of Switzerland's gold exports (UN Comtrade) compared with the IMF's "
+                "average gold price for the same month. Differences can come from timing and purity (doré), so the tolerance is 5%.",
+        "unit": "percent",
+        "dates_compared": len(rows),
+        "matches_within_tolerance": sum(1 for r in rows if abs(r[3]) <= tol_pct),
+        "max_abs_diff": max(abs(r[3]) for r in rows),
+        "tolerance": tol_pct,
+        "recent": rows[-8:],
     }
 
 
@@ -276,6 +337,41 @@ def readings(ds: dict[str, Dataset], derived: dict) -> list[dict]:
                 f"{ds['wb_lending'].data['snapshot']}, largest recipients: " +
                 ", ".join(f"{c['country']} ${c['total'] / 1e9:,.2f}bn" for c in bc) + ".", ["wb_lending"], ds["wb_lending"].as_of)
 
+    if ok("yields"):
+        y = ds["yields"].data["series"]
+        for k, label in (("10y", "10-year"), ("2y", "2-year")):
+            pts = y.get(k, {}).get("points", [])
+            if len(pts) > 20:
+                (d0, v0), (d, v) = pts[-21], pts[-1]
+                add("prices", f"The {label} Treasury yield was {v:.2f}% on {d}, {_signed(round(100 * (v - v0)), '{:d} bp')} from {d0}.", ["yields"], d)
+    if ok("dollar"):
+        pts = ds["dollar"].data["series"].get("broad", {}).get("points", [])
+        if len(pts) > 20:
+            (d0, v0), (d, v) = pts[-21], pts[-1]
+            add("prices", f"The Fed's broad dollar index was {v:.2f} on {d}, {_signed(100 * (v / v0 - 1), '{:.1f}%')} from {d0}.", ["dollar"], d)
+    if ok("commodity_prices"):
+        px = ds["commodity_prices"].data["series"]
+        parts = []
+        for k, label, unit in (("gold", "Gold", "/oz"), ("brent", "Brent", "/bbl"), ("copper", "Copper", "/t")):
+            pts = px.get(k, {}).get("points", [])
+            if len(pts) > 1:
+                (m0, v0), (m, v) = pts[-2], pts[-1]
+                parts.append(f"{label} ${v:,.0f}{unit} ({_signed(100 * (v / v0 - 1), '{:.1f}%')} vs {m0})")
+        if parts:
+            add("prices", f"IMF monthly average prices, {ds['commodity_prices'].as_of}: " + "; ".join(parts) + ".", ["commodity_prices"], ds["commodity_prices"].as_of)
+    cal = derived.get("srf_calendar")
+    if cal and cal["top"]:
+        lt = cal["latest"]
+        when = "the last weekday" if lt["weekdays_left"] == 0 else "the second-to-last weekday" if lt["weekdays_left"] == 1 else f"{lt['weekdays_left']} weekdays before the end"
+        add("plumbing", f"{cal['near_month_end']} of the 10 largest Standing Repo take-ups in the window fell on the last two weekdays of a month; "
+            f"{lt['date']} was {when} of its month.", ["srf"], lt["date"])
+    if ok("fdic_banks"):
+        a = ds["fdic_banks"].data["groups"]["all"][-1]
+        if a.get("unrealized") is not None and a.get("EQ"):
+            word = "losses" if a["unrealized"] < 0 else "gains"
+            add("banks", f"At {a['quarter']}, U.S. banks carried ${abs(a['unrealized']) / 1e6:,.1f}bn of unrealized {word} on securities, "
+                f"{abs(100 * a['unrealized'] / a['EQ']):.0f}% of their equity; uninsured deposits were {100 * a['DEPUNINS'] / a['DEP']:.0f}% of deposits.",
+                ["fdic_banks"], a["quarter"])
     if ok("target2"):
         s = ds["target2"].data["series"]
         parts = []

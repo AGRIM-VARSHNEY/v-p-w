@@ -49,6 +49,14 @@ jobs:
             git worktree add --orphan -b undercurrent-history undercurrent-history
           fi
 
+      # Older UN Comtrade months are re-used for up to 35 days (see sources/comtrade.py), which keeps
+      # the build short and avoids Comtrade's rate limit. The newest cache is restored each run.
+      - uses: actions/cache@v4
+        with:
+          path: undercurrent/.cache
+          key: comtrade-${{ github.run_id }}
+          restore-keys: comtrade-
+
       # Exits 1 if any source failed; later steps still run (if: always()) and the job ends red.
       # --public withholds sources whose terms forbid redistribution (currently SPDR GLD).
       - name: Build

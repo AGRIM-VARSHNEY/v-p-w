@@ -44,6 +44,8 @@ def main() -> int:
     b.add_argument("--public", action="store_true", help="withhold sources whose terms forbid redistribution")
     b.add_argument("--history", type=Path, default=DEFAULT_HISTORY, help="history directory (default: %(default)s)")
     b.add_argument("--no-history", action="store_true", help="do not record this run")
+    b.add_argument("--cache", type=Path, default=ROOT / ".cache", help="cache for older UN Comtrade months (default: %(default)s)")
+    b.add_argument("--no-cache", action="store_true", help="fetch every Comtrade month from the publisher")
     b.add_argument("--allow-errors", action="store_true", help="exit 0 even if a source failed")
     b.add_argument("--only", help="comma-separated dataset ids (debugging; not recorded in history)")
     b.add_argument("--debug", action="store_true", help="print tracebacks for failed sources")
@@ -66,7 +68,8 @@ def main() -> int:
     if args.cmd == "build":
         print("Fetching official sources…")
         snap = run(only=set(args.only.split(",")) if args.only else None, public=args.public,
-                   history_dir=None if args.no_history else args.history)
+                   history_dir=None if args.no_history else args.history,
+                   cache_dir=None if args.no_cache else args.cache)
         snap_path, html_path = write(snap, args.out)
         hl = snap["health"]
         print(f"\nWrote {snap_path}, {html_path} and {args.out / 'health.md'}")

@@ -16,6 +16,8 @@ BASE = "https://stats.bis.org/api/v2"
 COUNTERPARTIES = [
     "CN", "IN", "TR", "BR", "MX", "AR", "ZA", "ID", "SA", "AE", "KR", "EG", "PK", "UA", "RU",
     "US", "GB", "JP", "DE", "FR", "IT", "CH", "HK", "SG",
+    "CL", "CO", "PE", "PH", "TH", "VN", "MY", "NG", "KZ", "PL", "HU", "RO", "CZ", "GR", "PT", "ES",
+    "IE", "NL", "QA", "KW", "IL", "AU", "CA", "KE", "MA", "BD", "LK", "GH", "EC", "TW",
 ]
 
 # Q.S.{reporter}.4R.U.C.A.A.TO1.A.{counterparty}: amounts outstanding; domestic banks excluding

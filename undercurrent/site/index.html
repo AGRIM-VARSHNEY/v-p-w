@@ -132,7 +132,13 @@ footer{font-size:13px;color:var(--ink2)}
 .changes{margin-top:12px;background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:13px 16px}
 .chlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:6px 26px;font-size:14px;margin:8px 0 0;padding:0;list-style:none}
 .chlist li{padding-left:12px;border-left:3px solid var(--s2)}
-.chlist li.rev{border-color:var(--s3)}.chlist li.bad{border-color:var(--bad)}
+.chlist li.rev{border-color:var(--s3)}
+.ptiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}
+.ptile{border:1px solid var(--rule);border-radius:8px;padding:8px 11px;background:color-mix(in srgb,var(--panel) 60%,transparent)}
+.ptile .l{font-size:12.5px;color:var(--ink2);display:flex;justify-content:space-between;gap:6px;align-items:baseline}
+.ptile .v{font-weight:800;font-size:19px;letter-spacing:-.01em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ptile .c{font-size:12.5px;color:var(--ink2)}
+.verdict{font-weight:700}.verdict.ev{color:var(--s2)}.verdict.weak{color:var(--warn)}.verdict.none{color:var(--ink2)}.chlist li.bad{border-color:var(--bad)}
 .tabs .age{margin-left:6px;font-size:11px}
 .tabs button[aria-selected=true] .age{background:color-mix(in srgb,var(--bg) 25%,transparent);color:var(--bg)}
 #map .bub.old{fill-opacity:.25}
@@ -198,6 +204,7 @@ footer{font-size:13px;color:var(--ink2)}
     <div class="freshgrid">
       <div class="freshleft">
         <div class="tiles" id="tiles"></div>
+        <div class="ptiles" id="ptiles" aria-label="Prices for context"></div>
         <div class="changes" id="changes"></div>
       </div>
       <aside class="panel ladder" id="ladder" aria-label="How old each source is"></aside>
@@ -220,13 +227,19 @@ footer{font-size:13px;color:var(--ink2)}
   </div>
 </section>
 <nav class="toc" aria-label="Sections"><div class="wrap">
-  <a href="#top">This week</a><a href="#worldmap">Map</a><a href="#readings">Readings</a><a href="#plumbing">Dollar plumbing</a><a href="#debt">Who buys U.S. debt</a><a href="#gold">Gold</a><a href="#lending">Lending to countries</a><a href="#euro">Euro-area flows</a><a href="#positioning">Positioning</a><a href="#sources">Sources &amp; checks</a>
+  <a href="#top">This week</a><a href="#worldmap">Map</a><a href="#readings">Readings</a><a href="#leads">Does it lead?</a><a href="#plumbing">Dollar plumbing</a><a href="#banks">Banks</a><a href="#debt">Who buys U.S. debt</a><a href="#gold">Gold</a><a href="#lending">Lending to countries</a><a href="#euro">Euro-area flows</a><a href="#positioning">Positioning</a><a href="#sources">Sources &amp; checks</a>
 </div></nav>
 <main>
 <section class="band" id="readings"><div class="wrap">
   <h2>What the data says this week</h2>
   <p class="sub">Statements computed directly from the latest releases. They describe what was published, not what happens next.</p>
   <div class="readings" id="readinglist"></div>
+</div></section>
+
+<section class="band" id="leads"><div class="wrap">
+  <h2>Do these flows lead prices?</h2>
+  <p class="sub">A conservative test: each signal is used only after its publisher releases it, windows do not overlap, and a result counts only if it survives correction for the number of tests run.</p>
+  <div class="panel" id="p-research"></div>
 </div></section>
 
 <section class="band" id="plumbing"><div class="wrap">
@@ -246,6 +259,21 @@ footer{font-size:13px;color:var(--ink2)}
     <li>When the Treasury's account at the Fed (TGA) grows, money leaves bank reserve accounts; when it shrinks, reserves come back. Money parked in the overnight reverse repo works the same way.</li>
     <li>The Standing Repo Facility is the Fed's lending ceiling for overnight cash. Banks and dealers use it when private repo costs as much or more.</li>
     <li>Dollar swap lines and discount-window credit are the Fed's emergency taps for foreign central banks and U.S. banks.</li>
+    <li>Standing Repo Facility use clusters around month-ends and quarter-ends, when dealers' balance sheets are tight, so a spike near those dates says less than one mid-month.</li>
+  </ul>
+</div></section>
+
+<section class="band" id="banks"><div class="wrap">
+  <h2>Inside U.S. banks</h2>
+  <p class="sub">What every FDIC-insured bank reported in its quarterly call report: deposits, how much of them is uninsured, borrowing, and paper losses on securities.</p>
+  <div class="grid">
+    <div class="panel" id="p-bankloss"></div>
+    <div class="panel" id="p-bankdeps"></div>
+    <div class="panel span2" id="p-bankmovers"></div>
+  </div>
+  <ul class="how">
+    <li>Unrealized losses are the gap between what banks paid for their bonds and what the bonds are worth now. They only become real losses if the bonds are sold, which is what happened at Silicon Valley Bank in 2023.</li>
+    <li>Uninsured deposits (above the $250,000 insurance limit) are the money most likely to leave quickly in a scare.</li>
   </ul>
 </div></section>
 
@@ -255,6 +283,8 @@ footer{font-size:13px;color:var(--ink2)}
   <div class="grid">
     <div class="panel" id="p-tic"></div>
     <div class="panel" id="p-custody"></div>
+    <div class="panel" id="p-yields"></div>
+    <div class="panel" id="p-dollar"></div>
     <div class="panel span2" id="p-auctions"></div>
   </div>
   <ul class="how">
@@ -269,12 +299,15 @@ footer{font-size:13px;color:var(--ink2)}
   <div class="grid">
     <div class="panel" id="p-cbgold"></div>
     <div class="panel" id="p-swiss"></div>
+    <div class="panel" id="p-swissimp"></div>
     <div class="panel" id="p-india"></div>
+    <div class="panel" id="p-goldprice"></div>
     <div class="panel" id="p-gld"></div>
   </div>
   <ul class="how">
     <li>Official holdings change only when a central bank buys, sells or swaps gold. Each reports to the IMF on its own schedule, so the month differs by row.</li>
-    <li>Swiss customs data show where gold leaving Switzerland, a major refining and transit hub, is sent next; India's show where its imports come from.</li>
+    <li>Swiss customs data show where gold entering and leaving Switzerland, a major refining and transit hub, comes from and goes; India's show where its imports come from.</li>
+    <li>Customs records shipments, not purchases. Gold moved into a London vault counts as an export to the UK whoever owns it, so a large flow to a vaulting centre is not by itself buying.</li>
   </ul>
 </div></section>
 
@@ -337,7 +370,7 @@ if (!S) {
 } else {
 const D = S.datasets, X = S.derived;
 const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const t = s => { const p = s.length === 7 ? s + '-15' : s.length === 4 ? s + '-07-01' : s.includes('-Q') ? `${s.slice(0,4)}-${String(+s.slice(-1)*3-1).padStart(2,'0')}-15` : s; return Date.parse(p + 'T00:00:00Z'); };
+const t = s => { const p = s.includes('-Q') ? `${s.slice(0,4)}-${String(+s.slice(-1)*3-1).padStart(2,'0')}-15` : s.length === 7 ? s + '-15' : s.length === 4 ? s + '-07-01' : s; return Date.parse(p + 'T00:00:00Z'); };
 const day = s => { if (!s) return '—'; if (s.includes('-Q') || s.startsWith('FY')) return s; if (s.length === 7) return `${MON[+s.slice(5,7)-1]} ${s.slice(0,4)}`; if (s.length !== 10) return s; return `${+s.slice(8)} ${MON[+s.slice(5,7)-1]} ${s.slice(0,4)}`; };
 const periodEnd = s => { if (!s) return null; s = String(s); if (s.startsWith('FY')) return Date.UTC(+s.slice(2), 5, 30); if (s.includes('-Q')) return Date.UTC(+s.slice(0, 4), +s.slice(-1) * 3, 0); if (s.length === 7) return Date.UTC(+s.slice(0, 4), +s.slice(5, 7), 0); if (s.length === 4) return Date.UTC(+s, 11, 31); const t = Date.parse(s.slice(0, 10) + 'T00:00:00Z'); return isNaN(t) ? null : t; };
 const BUILT = Date.parse(S.build_date + 'T00:00:00Z');
@@ -355,6 +388,10 @@ const num = (v, d = 0) => v == null ? '—' : (v < 0 ? '−' : '') + Math.abs(v)
 const ok = id => D[id] && (D[id].status === 'ok' || D[id].status === 'stale');
 const ser = key => (D.fed_balance_sheet?.data?.series?.[key]?.points) || [];
 const at = (pts, n) => pts.length > n ? pts[pts.length - 1 - n] : null;
+const PX = D.commodity_prices?.data?.series || {};
+const YS = D.yields?.data?.series || {};
+const DX = D.dollar?.data?.series || {};
+const pxLine = (key, unit, digits = 0) => { const p = PX[key]?.points; if (!p || p.length < 2) return ''; const a = p.at(-1), b = p.at(-2); return `$${num(a[1], digits)}${unit} in ${day(a[0])} (${chg(100 * (a[1] / b[1] - 1), v => v.toFixed(1) + '%')} vs ${day(b[0])}, IMF monthly average)`; };
 
 function head(id, title, note, asOf) {
   const d = D[id]; const a = asOf || d?.as_of; const b = d ? `<span class="badge ${d.status}">${d.status === 'ok' ? 'as of ' + esc(day(a)) : d.status === 'stale' ? 'stale · ' + esc(day(a)) : esc(d.status)}</span>` : '';
@@ -501,14 +538,16 @@ panel('mapbox', box => {
       const top = rows.slice(0, 24);
       return {
         title: 'Gold shipments', defaultSel: t0?.iso,
-        finding: t0 ? (exp ? `Switzerland shipped ${big(total)} of gold abroad in ${per}; ${nm(t0.iso)} took ${pct(t0.usd, total)}%` : `India imported ${big(total)} of gold in ${per}; the most came from ${nm(t0.iso)} (${big(t0.usd)})`) : 'No partner data',
-        arcs: top.map(r => ({from: exp ? hub : r.iso, to: exp ? r.iso : hub, v: r.usd, iso: r.iso, tip: `${exp ? 'Switzerland → ' + nm(r.iso) : nm(r.iso) + ' → India'}<br><b>${big(r.usd)}</b>${r.kg ? ` · ${num(r.kg / 1000, 1)} t${r.est ? ' (est.)' : ''}` : ''}<br>${esc(per)}`})),
+        finding: t0 ? (exp ? `${nm(hub)} shipped ${big(total)} of gold abroad in ${per}; ${nm(t0.iso)} took ${pct(t0.usd, total)}%` : `${nm(hub)} imported ${big(total)} of gold in ${per}; the most came from ${nm(t0.iso)} (${big(t0.usd)})`) : 'No partner data',
+        arcs: top.map(r => ({from: exp ? hub : r.iso, to: exp ? r.iso : hub, v: r.usd, iso: r.iso, tip: `${exp ? nm(hub) + ' → ' + nm(r.iso) : nm(r.iso) + ' → ' + nm(hub)}<br><b>${big(r.usd)}</b>${r.kg ? ` · ${num(r.kg / 1000, 1)} t${r.est ? ' (est.)' : ''}` : ''}<br>${esc(per)}`})),
+        bubbles: top.map(r => ({iso: r.iso, v: r.usd, cls: 'lead', tip: `<b>${nm(r.iso)}</b><br>${big(r.usd)} ${exp ? 'from ' + nm(hub) : 'to ' + nm(hub)}${r.kg ? ` · ${num(r.kg / 1000, 1)} t${r.est ? ' (est.)' : ''}` : ''}<br>${esc(per)}`})),
         hubs: [hub], labels: [hub, ...top.slice(0, 5).map(r => r.iso)],
         fill: Object.fromEntries(top.map(r => [r.iso, tint(r.iso, 10 + 30 * r.usd / top[0].usd)]).concat([[hub, 'color-mix(in srgb, var(--ink) 18%, var(--land))']])),
-        valueFor: iso => { const r = rows.find(x => x.iso === iso); return r ? `${big(r.usd)} ${exp ? 'from Switzerland' : 'to India'}` : null; },
-        legend: `<h2>Gold shipments</h2><p>Customs records of gold (HS 7108) leaving Switzerland or arriving in India. Line width is customs value.</p>${seg('goldFlow', [['swiss_exports', 'Swiss exports'], ['india_imports', 'India imports']])}${seg('goldPeriod', [['latest', `Latest month (${day(last.period)})`], ['12m', `${pub.length} months`]])}` +
+        valueFor: iso => { const r = rows.find(x => x.iso === iso); return r ? `${big(r.usd)} ${exp ? 'from ' + nm(hub) : 'to ' + nm(hub)}` : null; },
+        legend: `<h2>Gold shipments</h2><p>Customs records of gold (HS 7108) leaving or entering Switzerland, or arriving in India. Line width and circle size are customs value.</p>${seg('goldFlow', [['swiss_exports', 'Swiss exports'], ['swiss_imports', 'Swiss imports'], ['india_imports', 'India imports']].filter(([k]) => Ly[k]))}${seg('goldPeriod', [['latest', `Latest month (${day(last.period)})`], ['12m', `${pub.length} months`]])}` +
           bars(rows.slice(0, 8).map(r => ({n: nm(r.iso), v: r.usd, s: r.kg ? `${num(r.kg / 1000, 1)} t${r.est ? ' est.' : ''}` : ''})), big) +
-          `<p class="small" style="margin-top:8px">Lines join the two countries in each customs record; they are not shipping routes.${(G.unplaced.gold_trade || []).length ? ` Not mappable: ${esc(G.unplaced.gold_trade.join(', '))}.` : ''}</p>` + srcLine(['gold_trade'])
+          (PX.gold ? `<p class="small" style="margin-top:8px">Gold price: ${esc(pxLine('gold', '/oz'))}.</p>` : '') +
+          `<p class="small" style="margin-top:8px">Customs records shipments, not purchases: gold moved into a vault abroad counts as an export to that country whoever owns it. Lines join the two countries in each record; they are not shipping routes.${(G.unplaced.gold_trade || []).length ? ` Not mappable: ${esc(G.unplaced.gold_trade.join(', '))}.` : ''}</p>` + srcLine(['gold_trade'])
       };
     }},
     oil: {tab: 'Crude oil', build() {
@@ -521,14 +560,17 @@ panel('mapbox', box => {
         arcs.push({from: p.iso3, to: imp, v: all ? p.usd / O[imp].world_usd : p.usd, iso: p.iso3, cls: all && O[imp].frequency === 'annual' ? 'old' : '', tip: `${nm(p.iso3)} → ${esc(nm(imp))}<br><b>${big(p.usd)}</b>${share != null ? ` · ${share}% of its crude imports` : ''}${p.kg ? `<br>${num(p.kg / 1e9, 2)} Mt${p.kg_est ? ' (est.)' : ''}` : ''}<br>${esc(O[imp].frequency === 'annual' ? O[imp].period + ' (annual)' : day(O[imp].period))}${p.usd_prev ? ` · year earlier ${big(p.usd_prev)}` : ''}`});
       }));
       const tops = {}; imps.forEach(imp => { const p = O[imp].partners[0]; if (p) (tops[p.iso3] = tops[p.iso3] || []).push(nm(imp)); });
-      const finding = all ? 'Top crude supplier by importer: ' + Object.entries(tops).map(([o, l]) => `${nm(o)} for ${l.join(' and ')}`).join('; ') : (() => { const o = O[sel[0]], p = o.partners[0]; return `${nm(sel[0])} imported ${big(o.world_usd)} of crude in ${o.frequency === 'annual' ? o.period : day(o.period)}; ${pct(p.usd, o.world_usd)}% came from ${nm(p.iso3)}`; })();
+      const grp = f => { const t = {}; imps.filter(i => O[i].frequency === f).forEach(i => { const p = O[i].partners[0]; if (p) (t[p.iso3] = t[p.iso3] || []).push(nm(i)); }); return Object.entries(t).map(([o, l]) => `${nm(o)} for ${l.join(' and ')}`).join(', '); };
+      const annualYr = imps.map(i => O[i]).find(o => o.frequency === 'annual')?.period;
+      const finding = all ? `Top crude supplier in the latest monthly data: ${grp('monthly')}${annualYr ? `. In ${annualYr} annual data: ${grp('annual')}` : ''}` : (() => { const o = O[sel[0]], p = o.partners[0]; return `${nm(sel[0])} imported ${big(o.world_usd)} of crude in ${o.frequency === 'annual' ? o.period : day(o.period)}; ${pct(p.usd, o.world_usd)}% came from ${nm(p.iso3)}`; })();
       const tbl = `<div class="scroll"><table><thead><tr><th>Importer</th><th class="num">Crude imports</th><th>Top origin</th></tr></thead><tbody>${imps.map(imp => { const o = O[imp], p = o.partners[0]; return `<tr><td>${esc(lab(imp))}</td><td class="num">${esc(big(o.world_usd))}${o.world_usd_prev ? `<br><small class="small">${esc(chg(o.world_usd - o.world_usd_prev, big))} y/y</small>` : ''}</td><td>${p ? `${esc(nm(p.iso3))} ${pct(p.usd, o.world_usd)}%` : '—'}</td></tr>`; }).join('')}</tbody></table></div>`;
       return {
         title: 'Crude oil', defaultSel: all ? arcs.sort((a, b) => b.v - a.v)[0]?.iso : O[sel[0]].partners[0]?.iso3, finding, arcs,
+        bubbles: all ? [] : O[sel[0]].partners.slice(0, 20).map(p => ({iso: p.iso3, v: p.usd, cls: 'lead', tip: `<b>${nm(p.iso3)}</b><br>${big(p.usd)} to ${esc(nm(sel[0]))} · ${pct(p.usd, O[sel[0]].world_usd)}%`})),
         hubs: sel, labels: sel.concat(Object.keys(tops)),
         fill: Object.fromEntries(arcs.map(a => [a.iso, tint(a.iso, 22)]).concat(sel.map(i => [i, 'color-mix(in srgb, var(--ink) 18%, var(--land))']))),
         valueFor: iso => { const o = O[iso]; if (o) return `imported ${big(o.world_usd)} (${lab(iso)})`; const t = sel.map(i => { const p = O[i].partners.find(q => q.iso3 === iso); return p ? `${big(p.usd)} to ${nm(i)}` : ''; }).filter(Boolean); return t.length ? t.join(', ') : null; },
-        legend: `<h2>Crude oil</h2><p>Customs records of crude (HS 2709) arriving in the largest importers. ${all ? 'Line width is each origin\'s share of that importer\'s crude imports, so monthly and annual figures are comparable.' : 'Line width is customs value.'}</p>${seg('oilImp', [['all', 'All importers']].concat(imps.map(i => [i, nm(i)])))}${tbl}<p class="small" style="margin-top:8px">China reports crude imports to UN Comtrade only annually, and Korea's monthly data runs about a year behind, so those two are shown as calendar-year totals${all ? ', drawn faded and dashed' : ''}. Lines join the countries in each record; they are not shipping routes.</p>` + srcLine(['oil_trade'])
+        legend: `<h2>Crude oil</h2><p>Customs records of crude (HS 2709) arriving in the largest importers. ${all ? 'Line width is each origin\'s share of that importer\'s crude imports, so monthly and annual figures are comparable.' : 'Line width is customs value.'}</p>${seg('oilImp', [['all', 'All importers']].concat(imps.map(i => [i, nm(i)])))}${tbl}<p class="small" style="margin-top:8px">China reports crude imports to UN Comtrade only annually, and Korea's monthly data runs about a year behind, so those two are shown as calendar-year totals${all ? ', drawn faded and dashed' : ''}. Origin is as declared to customs: oil moved between ships at sea can be declared with an origin other than where it was produced. Lines join the countries in each record; they are not shipping routes.</p>` + (PX.brent ? `<p class="small">Brent: ${esc(pxLine('brent', '/bbl', 2))}. WTI: ${esc(pxLine('wti', '/bbl', 2))}.</p>` : '') + srcLine(['oil_trade'])
       };
     }},
     cbgold: {tab: 'Central-bank gold', build() {
@@ -604,6 +646,7 @@ panel('mapbox', box => {
         title: 'Bank exposure', defaultSel: st.bisB,
         finding: t0 ? `Banks from ${nm(t0.iso3)} hold ${usdM(t0.usd_m)} of claims on ${nm(st.bisB)}, ${pct(t0.usd_m, b.total_usd_m)}% of what all BIS-reporting banks are owed there` : `No lender detail for ${nm(st.bisB)}`,
         arcs: ls.slice(0, 15).map(l => ({from: l.iso3, to: st.bisB, v: l.usd_m, iso: l.iso3, cls: 'alt', tip: `Banks from ${nm(l.iso3)} → ${nm(st.bisB)}<br><b>${usdM(l.usd_m)}</b>${l.chg_yoy != null ? ` · ${chg(l.chg_yoy, usdM)} in a year` : ''}<br>${esc(b.quarter)}`})),
+        bubbles: ls.slice(0, 15).map(l => ({iso: l.iso3, v: l.usd_m, cls: 'pos', tip: `Banks from <b>${nm(l.iso3)}</b><br>${usdM(l.usd_m)} of claims on ${nm(st.bisB)}`})),
         hubs: [st.bisB], labels: [st.bisB, ...ls.slice(0, 4).map(l => l.iso3)],
         fill: Object.fromEntries([[st.bisB, 'color-mix(in srgb, var(--ink) 18%, var(--land))']].concat(ls.map(l => [l.iso3, `color-mix(in srgb, var(--s2) ${12 + 40 * l.usd_m / t0.usd_m}%, var(--land))`]))),
         valueFor: iso => { if (iso === st.bisB) return `owes ${usdM(b.total_usd_m)} to BIS-reporting banks`; const l = ls.find(x => x.iso3 === iso); return l ? `its banks: ${usdM(l.usd_m)} of claims on ${nm(st.bisB)}` : null; },
@@ -648,16 +691,17 @@ panel('mapbox', box => {
   /* ---- country panel: everything the page knows about one country ---- */
   function facts(iso) {
     const F = [], add = (l, v, s, ds) => F.push({l, v, s, ds});
-    const g = Ly.cb_gold?.[iso]; if (g) add('Official gold', `${num(g.tonnes, 1)} t`, `${g.chg_12m != null ? chg(g.chg_12m, x => num(x, 1)) + ' t in 12 months · ' : ''}${day(g.as_of)}`, 'cb_gold');
-    const t = Ly.tic?.[iso]; if (t) add('U.S. Treasuries held', `$${num(t.holding_bn, 1)}bn`, `${chg(t.chg_bn, x => '$' + num(x, 1) + 'bn')} since ${day(t.from)} · ${day(t.as_of)}`, 'tic_holders');
-    const i = Ly.imf_credit?.[iso]; if (i) add('Owes the IMF', big(i.usd), `${i.sdr_chg_12m != null ? chg(i.sdr_chg_12m / 1e9, v => 'SDR ' + v.toFixed(2) + 'bn') + ' in 12 months · ' : ''}${day(i.as_of)}`, 'imf_credit');
-    const w = Ly.wb_signed?.[iso]; if (w) add('World Bank agreements signed', big(w.total), `${w.count} in the ${w.window_days} days to ${day(w.as_of)}`, 'wb_lending');
+    const rank = (lyr, key) => { const arr = Object.entries(lyr || {}).filter(([, e]) => e[key] != null).sort((a, c) => c[1][key] - a[1][key]); const i = arr.findIndex(([k]) => k === iso); return i < 0 ? '' : ` · #${i + 1} of ${arr.length}`; };
+    const g = Ly.cb_gold?.[iso]; if (g) add('Official gold', `${num(g.tonnes, 1)} t`, `${g.chg_12m != null ? chg(g.chg_12m, x => num(x, 1)) + ' t in 12 months · ' : ''}${day(g.as_of)}${rank(Ly.cb_gold, 'tonnes')}`, 'cb_gold');
+    const t = Ly.tic?.[iso]; if (t) add('U.S. Treasuries held', `$${num(t.holding_bn, 1)}bn`, `${chg(t.chg_bn, x => '$' + num(x, 1) + 'bn')} since ${day(t.from)} · ${day(t.as_of)}${rank(Ly.tic, 'holding_bn')}`, 'tic_holders');
+    const i = Ly.imf_credit?.[iso]; if (i) add('Owes the IMF', big(i.usd), `${i.sdr_chg_12m != null ? chg(i.sdr_chg_12m / 1e9, v => 'SDR ' + v.toFixed(2) + 'bn') + ' in 12 months · ' : ''}${day(i.as_of)}${rank(Ly.imf_credit, 'usd')}`, 'imf_credit');
+    const w = Ly.wb_signed?.[iso]; if (w) add('World Bank agreements signed', big(w.total), `${w.count} in the ${w.window_days} days to ${day(w.as_of)}${rank(Ly.wb_signed, 'total')}`, 'wb_lending');
     const n = Ly.wb_net?.[iso]; if (n) add(`World Bank net flow, FY${n.fy}`, chg(n.net, big), `disbursed ${big(n.gross)}, repaid ${big(n.repay)}`, 'wb_net_flows');
-    const b = Ly.bis?.[iso]; if (b) add('Owed to foreign banks', usdM(b.total_usd_m), `largest lenders: ${b.lenders.slice(0, 3).map(l => nm(l.iso3)).join(', ')} · ${b.quarter}`, 'bis_claims');
+    const b = Ly.bis?.[iso]; if (b) add('Owed to foreign banks', usdM(b.total_usd_m), `largest lenders: ${b.lenders.slice(0, 3).map(l => nm(l.iso3)).join(', ')} · ${b.quarter}${rank(Ly.bis, 'total_usd_m')} borrowers profiled`, 'bis_claims');
     const asL = Object.entries(Ly.bis || {}).map(([cp, x]) => [cp, x.lenders.find(l => l.iso3 === iso)]).filter(([, l]) => l && l.usd_m).sort((a, c) => c[1].usd_m - a[1].usd_m);
     if (asL.length) add("Its banks' largest claims", usdM(asL[0][1].usd_m), `on ${asL.slice(0, 3).map(([cp, l]) => `${nm(cp)} ${usdM(l.usd_m)}`).join(', ')} (of the ${Object.keys(Ly.bis).length} borrowers profiled)`, 'bis_claims');
     const tradeFact = (lyr, label) => { const e = lyr?.partners?.[iso]; if (!e) return; const lastM = day(lyr.months.at(-1)); add(label, e.usd_latest != null ? big(e.usd_latest) : big(e.usd_sum), e.usd_latest != null ? `${lastM}; ${big(e.usd_sum)} over the ${e.months} months with a record` : `none recorded in ${lastM}; total over the ${e.months} months with a record`, 'gold_trade'); };
-    const sw = Ly.swiss_exports; tradeFact(sw, 'Gold received from Switzerland');
+    const sw = Ly.swiss_exports; tradeFact(sw, 'Gold received from Switzerland'); tradeFact(Ly.swiss_imports, 'Gold sent to Switzerland');
     if (sw && iso === sw.reporter) { const m = D.gold_trade.data.flows.swiss_exports.months.at(-1); add('Gold exports', big(m.world_usd), day(m.period), 'gold_trade'); }
     const ii = Ly.india_imports; tradeFact(ii, 'Gold sent to India');
     if (ii && iso === ii.reporter) { const m = D.gold_trade.data.flows.india_imports.months.at(-1); add('Gold imports', big(m.world_usd), day(m.period), 'gold_trade'); }
@@ -774,7 +818,7 @@ const LADDER = {tga_daily: 'Treasury cash', on_rrp: 'Reverse repo', srf: 'Standi
   fed_balance_sheet: 'Fed balance sheet', cot: 'Futures positioning', coupon_auctions: 'Treasury auctions', gld: 'GLD gold ETF',
   tic_holders: 'Foreign Treasury holders', cb_gold: 'Central-bank gold', imf_credit: 'IMF lending', gold_trade: 'Gold shipments',
   oil_trade: 'Crude oil shipments', target2: 'TARGET balances', wb_lending: 'World Bank loans', bis_claims: 'Bank exposures (BIS)',
-  wb_net_flows: 'World Bank net flows'};
+  wb_net_flows: 'World Bank net flows', yields: 'Treasury yields', dollar: 'Dollar index', commodity_prices: 'Commodity prices', fdic_banks: 'Bank call reports'};
 const pill = (d, extra = '') => `<span class="age ${d == null ? 'na' : ageCls(d)}" title="Time since the end of the period the latest figure covers">${esc(d == null ? 'n/a' : ageTxt(d))}${extra}</span>`;
 
 panel('tiles', el => {
@@ -786,7 +830,8 @@ panel('tiles', el => {
   let lead = null;
   if (ok('srf')) {
     const p = D.srf.data.points, a = p.at(-1), since = p.slice(0, -1).reverse().find(q => q[1] >= a[1]), used = p.slice(-60).filter(q => q[1] > 0).length;
-    add('Standing repo take-up', big(a[1]), `used on ${used} of the last ${Math.min(60, p.length)} days${a[1] > 0 ? `; most since ${since ? day(since[0]) : 'the start of the window'}` : ''}`, a[0]);
+    const wl = X.srf_calendar?.latest?.weekdays_left;
+    add('Standing repo take-up', big(a[1]), `used on ${used} of the last ${Math.min(60, p.length)} days${a[1] > 0 ? `; most since ${since ? day(since[0]) : 'the start of the window'}` : ''}${wl != null && wl <= 1 ? `; ${wl === 0 ? 'last' : 'second-to-last'} weekday of the month` : ''}`, a[0]);
     if (a[1] > 0) lead = `Banks and dealers borrowed ${big(a[1])} from the Fed's Standing Repo Facility on ${day(a[0])}, the most since ${since ? day(since[0]) : 'the start of the data'}`;
   }
   if (ok('on_rrp')) { const p = D.on_rrp.data.points, a = p.at(-1), pk = p.reduce((m, q) => q[1] > m[1] ? q : m); add('Overnight reverse repo', big(a[1]), `vs ${big(pk[1])} peak on ${day(pk[0])}`, a[0]); }
@@ -824,7 +869,8 @@ panel('changes', el => {
   C.status_changes.forEach(s => items.push(`<li class="${s.to === 'error' ? 'bad' : ''}"><b>${esc(LADDER[s.id] || s.id)}</b>: ${esc(s.from)} → ${esc(s.to)}</li>`));
   C.datasets.forEach(x => {
     const name = LADDER[x.id] || D[x.id]?.title || x.id;
-    if (x.new) items.push(`<li><b>${esc(name)}</b>: ${num(x.new)} new figure${x.new === 1 ? '' : 's'}${x.new_periods.length ? ` for ${esc(x.new_periods.map(day).join(', '))}` : ''}</li>`);
+    if (x.newly_tracked) { items.push(`<li><b>${esc(name)}</b>: now tracked (${num(x.new)} figures recorded)</li>`); return; }
+    if (x.new) items.push(`<li><b>${esc(name)}</b>: ${num(x.new)} new figure${x.new === 1 ? '' : 's'}${x.n_periods > 3 ? ` across ${x.n_periods} periods, latest ${esc(day(x.new_periods.at(-1)))}` : x.new_periods.length ? ` for ${esc(x.new_periods.map(day).join(', '))}` : ''}</li>`);
     if (x.revised) items.push(`<li class="rev"><b>${esc(name)}</b>: ${num(x.revised)} past figure${x.revised === 1 ? '' : 's'} revised${x.revisions.length ? ` (e.g. ${esc(x.revisions.slice(0, 2).map(r => `${r.s.split('/').slice(1).join(' ')} ${day(r.p)}: ${num(r.prev, 2)} → ${num(r.v, 2)}`).join('; '))})` : ''}</li>`);
   });
   el.innerHTML = `<h2>Since the last run (${esc(C.previous_run.replace('T', ' ').replace('Z', ' UTC'))})</h2>` +
@@ -856,7 +902,7 @@ panel('p-corridor', el => {
 
 /* ================= readings ================= */
 panel('readinglist', el => {
-  const names = {plumbing: 'Plumbing', treasury_demand: 'U.S. debt', positioning: 'Positioning', gold: 'Gold', sovereign: 'Lending', euro: 'Euro area'};
+  const names = {plumbing: 'Plumbing', treasury_demand: 'U.S. debt', positioning: 'Positioning', gold: 'Gold', sovereign: 'Lending', euro: 'Euro area', prices: 'Prices', banks: 'Banks'};
   el.innerHTML = S.readings.map(r => `<div class="reading"><span class="k">${esc(names[r.section] || r.section)}</span><span>${esc(r.text)} <a href="#ds-${esc(r.datasets[0])}" style="font-size:13px">source</a></span></div>`).join('') || '<div class="msg">No readings: the underlying datasets were unavailable.</div>';
 });
 
@@ -884,6 +930,8 @@ panel('p-srf', el => {
   if (!guard(el, 'srf')) return;
   const pts = D.srf.data.points.map(p => [p[0], p[1] / 1e9]);
   line(figure(el), {series: [{name: 'Accepted', pts, c: '--s1', step: true}], yFmt: v => '$' + v.toFixed(0) + 'bn', tipFmt: v => '$' + v.toFixed(2) + 'bn', zero: true});
+  const cal = X.srf_calendar;
+  if (cal) el.insertAdjacentHTML('beforeend', `<p class="note" style="margin-top:8px">${cal.near_month_end} of the 10 largest take-ups fell on the last two weekdays of a month: ${esc(cal.top.slice(0, 5).map(r => `${day(r.date)} ${big(r.usd)}`).join(', '))}… ${esc(cal.rule)}</p>`);
   el.insertAdjacentHTML('beforeend', src('srf'));
 });
 
@@ -1032,7 +1080,10 @@ panel('cot-multiples', el => {
   for (const [key, m] of Object.entries(D.cot.data.markets).sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]))) {
     const sm = c[key]; if (!sm) continue; const mm = sm.groups.managed_money;
     const p = document.createElement('div'); p.className = 'panel'; el.appendChild(p);
-    p.innerHTML = head('cot', m.name.split(' - ')[0].replace(/[-\s]*(grade\s*)?#\d+$/i, '').trim().toLowerCase().replace(/^./, x => x.toUpperCase()), `Managed money net <b style="color:var(--ink)">${esc(num(mm.net))}</b> contracts (${esc(mm.net_pct_oi.toFixed(1))}% of open interest) on ${esc(day(sm.date))}: <b style="color:var(--ink)">${esc(ord(mm.pctile))} percentile</b> of ${mm.window_weeks} weeks. 4-week change ${esc(chg(mm.chg_4w, v => num(v)))}.`);
+    const cp = {gold: ['gold', '/oz', 0], silver: ['silver', '/oz', 2], copper: ['copper', '/t', 0], wti_crude: ['wti', '/bbl', 2]}[key];
+    const pp = cp && D.commodity_prices?.data?.series?.[cp[0]]?.points;
+    const pxt = pp && pp.length > 1 ? ` Price: $${num(pp.at(-1)[1], cp[2])}${cp[1]} in ${day(pp.at(-1)[0])} (${chg(100 * (pp.at(-1)[1] / pp.at(-2)[1] - 1), v => v.toFixed(1) + '%')} vs the month before, IMF).` : '';
+    p.innerHTML = head('cot', m.name.split(' - ')[0].replace(/[-\s]*(grade\s*)?#\d+$/i, '').trim().toLowerCase().replace(/^./, x => x.toUpperCase()), `Managed money net <b style="color:var(--ink)">${esc(num(mm.net))}</b> contracts (${esc(mm.net_pct_oi.toFixed(1))}% of open interest) on ${esc(day(sm.date))}: <b style="color:var(--ink)">${esc(ord(mm.pctile))} percentile</b> of ${mm.window_weeks} weeks. 4-week change ${esc(chg(mm.chg_4w, v => num(v)))}.${esc(pxt)}`);
     p.insertAdjacentHTML('beforeend', legend([['Managed money', '--s1'], ['Swap dealers', '--s2'], ['Producers & merchants', '--s3']]));
     const w = m.weeks;
     line(figure(p), {series: [
@@ -1043,14 +1094,92 @@ panel('cot-multiples', el => {
   }
 });
 
+/* ================= prices, banks, research ================= */
+
+panel('ptiles', el => {
+  const T = [];
+  const daily = (lbl, ser, fmt, cfmt) => { const p = ser?.points; if (!p || p.length < 21) return; const a = p.at(-1), b = p.at(-21); T.push({l: lbl, v: fmt(a[1]), c: `${cfmt(a[1], b[1])} in 20 days`, d: ageDays(a[0])}); };
+  daily('2-year Treasury', YS['2y'], v => v.toFixed(2) + '%', (a, b) => `${Math.round(100 * (a - b)) >= 0 ? '+' : '−'}${Math.abs(Math.round(100 * (a - b)))} bp`);
+  daily('10-year Treasury', YS['10y'], v => v.toFixed(2) + '%', (a, b) => `${Math.round(100 * (a - b)) >= 0 ? '+' : '−'}${Math.abs(Math.round(100 * (a - b)))} bp`);
+  daily('Dollar (broad index)', DX.broad, v => v.toFixed(1), (a, b) => chg(100 * (a / b - 1), v => v.toFixed(1) + '%'));
+  [['gold', 'Gold', '/oz'], ['brent', 'Brent', '/bbl'], ['copper', 'Copper', '/t']].forEach(([k, l, u]) => { const p = PX[k]?.points; if (!p || p.length < 2) return; const a = p.at(-1), b = p.at(-2); T.push({l: `${l}, monthly avg`, v: `$${num(a[1], k === 'brent' || k === 'wti' ? 2 : 0)}`, c: `${chg(100 * (a[1] / b[1] - 1), v => v.toFixed(1) + '%')} vs ${day(b[0])}`, d: ageDays(a[0])}); });
+  el.innerHTML = T.length ? T.map(t => `<div class="ptile"><div class="l"><span>${esc(t.l)}</span>${pill(t.d)}</div><div class="v">${esc(t.v)}</div><div class="c">${esc(t.c)}</div></div>`).join('') : '';
+});
+
+panel('p-research', el => {
+  const R = X.research;
+  if (!R) { el.innerHTML = '<div class="msg">Not enough data this build to run the tests.</div>'; return; }
+  const cls = v => v.startsWith('Evidence') ? 'ev' : v.startsWith('Weak') ? 'weak' : 'none';
+  const rho = v => v == null ? '—' : (v < 0 ? '−' : '+') + Math.abs(v).toFixed(2);
+  const ev = R.tests.filter(t => t.verdict.startsWith('Evidence')).length, weak = R.tests.filter(t => t.verdict.startsWith('Weak')).length;
+  el.innerHTML = `<h3>${ev ? `${ev} of ${R.n_tests} signals show evidence of leading their price` : weak ? `None of the ${R.n_tests} signals clearly leads its price; ${weak} ${weak === 1 ? 'is' : 'are'} weak hints that do not survive correction` : `None of the ${R.n_tests} signals shows evidence of leading its price`}</h3>
+    ${(() => { const w = R.tests.filter(t => t.same_window_rho != null && Math.abs(t.same_window_rho) >= 0.3 && !t.verdict.startsWith('Evidence')).sort((x, y) => Math.abs(y.same_window_rho) - Math.abs(x.same_window_rho)); return w.length ? `<p>The strongest same-window correlations are ${esc(w.map(t => `${t.signal.split(':')[0].toLowerCase()} (${rho(t.same_window_rho)})`).join(' and '))}: those signals move with their price in the same month rather than ahead of it.</p>` : ''; })()}
+    <p class="note">Rank correlation between each signal's change and the price change in the next window. Same-window correlation, shown for contrast, says whether they move together at all. Significance threshold after correcting for ${R.n_tests} tests: p &lt; ${R.bonferroni}.</p>
+    <div class="scroll"><table class="stack"><thead><tr><th>Signal</th><th>Price it should lead</th><th class="num">Windows</th><th class="num">Lead correlation</th><th class="num">p-value</th><th class="num">Same-window</th><th>Verdict</th></tr></thead><tbody>${R.tests.map(t => `<tr><td data-l="Signal">${esc(t.signal)}</td><td data-l="Price">${esc(t.target)}</td><td class="num" data-l="Windows">${t.n}</td><td class="num" data-l="Lead corr.">${rho(t.lead_rho)}</td><td class="num" data-l="p-value">${t.p == null ? '—' : t.p.toFixed(3)}</td><td class="num" data-l="Same window">${rho(t.same_window_rho)}</td><td data-l="Verdict"><span class="verdict ${cls(t.verdict)}">${esc(t.verdict)}</span></td></tr>`).join('')}</tbody></table></div>
+    <details><summary>Method and limits</summary><ul class="how" style="margin-top:6px">${Object.values(R.release_rules).map(r => `<li>${esc(r)}</li>`).join('')}<li>Spearman rank correlation; two-sided p-values from ${num(R.permutations)} random shuffles with a fixed seed; Bonferroni correction for ${R.n_tests} tests.</li>${R.limits.map(l => `<li>${esc(l)}</li>`).join('')}</ul></details>`;
+});
+
+const fdicG = D.fdic_banks?.data?.groups;
+const thrBn = (D.fdic_banks?.data?.large_threshold_usd_k || 0) / 1e6;
+panel('p-bankloss', el => {
+  el.innerHTML = head('fdic_banks', 'Paper losses on banks\' bonds', `Unrealized gains (+) or losses (−) on securities, banks with $${thrBn}bn+ of assets vs the rest.`);
+  if (!guard(el, 'fdic_banks')) return;
+  const a = fdicG.all.at(-1);
+  el.insertAdjacentHTML('beforeend', `<p class="note"><b style="color:var(--ink);font-size:20px">${esc(usdM(Math.abs(a.unrealized) / 1000))}</b> ${a.unrealized < 0 ? 'of losses' : 'of gains'} across ${num(a.banks)} banks at ${esc(a.quarter)}, ${esc(Math.abs(100 * a.unrealized / a.EQ).toFixed(0))}% of their equity.</p>` + legend([[`$${thrBn}bn+ banks`, '--s1'], ['Smaller banks', '--s2']]));
+  line(figure(el), {series: [{name: `$${thrBn}bn+ banks`, pts: fdicG.large.map(r => [r.quarter, r.unrealized / 1e6]), c: '--s1'}, {name: 'Smaller banks', pts: fdicG.other.map(r => [r.quarter, r.unrealized / 1e6]), c: '--s2'}], yFmt: v => (v < 0 ? '−$' : '$') + num(Math.abs(v), 0) + 'bn', zero: true});
+  el.insertAdjacentHTML('beforeend', src('fdic_banks', 'SCHF − SCHA + SCAF − SCAA (summed by the FDIC API)'));
+});
+panel('p-bankdeps', el => {
+  el.innerHTML = head('fdic_banks', 'Uninsured deposits and Home Loan Bank borrowing', 'Uninsured share of deposits, and Federal Home Loan Bank advances, quarterly.');
+  if (!guard(el, 'fdic_banks')) return;
+  el.insertAdjacentHTML('beforeend', legend([[`Uninsured share, $${thrBn}bn+ banks`, '--s1'], ['Uninsured share, smaller banks', '--s2']]));
+  line(figure(el, 'short'), {series: [{name: `$${thrBn}bn+ banks`, pts: fdicG.large.map(r => [r.quarter, 100 * r.DEPUNINS / r.DEP]), c: '--s1'}, {name: 'Smaller banks', pts: fdicG.other.map(r => [r.quarter, 100 * r.DEPUNINS / r.DEP]), c: '--s2'}], yFmt: v => num(v, 0) + '%', tipFmt: v => v.toFixed(1) + '%'});
+  const a = fdicG.all.at(-1), b = fdicG.all.at(-5);
+  el.insertAdjacentHTML('beforeend', `<p class="note" style="margin-top:10px">All banks at ${esc(a.quarter)}: deposits ${esc(usdM(a.DEP / 1000))}${b ? ` (${esc(chg((a.DEP - b.DEP) / 1000, usdM))} vs ${esc(b.quarter)})` : ''}; Home Loan Bank advances ${esc(usdM(a.OTHBFHLB / 1000))}${b ? ` (${esc(chg((a.OTHBFHLB - b.OTHBFHLB) / 1000, usdM))})` : ''}.</p>`);
+  el.insertAdjacentHTML('beforeend', src('fdic_banks', 'DEPUNINS ÷ DEP; OTHBFHLB'));
+});
+panel('p-bankmovers', el => {
+  const d = D.fdic_banks; const q = d?.data?.movers_quarters || [];
+  el.innerHTML = head('fdic_banks', 'Which large banks gained or lost deposits', q.length ? `Banks with $${num((d.data.movers_min_usd_k || 0) / 1e6, 0)}bn+ of assets: deposit change from ${esc(q[0])} to ${esc(q[1])}.` : '');
+  if (!guard(el, 'fdic_banks')) return;
+  const m = d.data.movers.slice().sort((a, b) => a.dep_chg_pct - b.dep_chg_pct);
+  const tbl = rows => `<div class="scroll"><table class="stack"><thead><tr><th>Bank</th><th class="num">Assets</th><th class="num">Deposits</th><th class="num">Change</th><th class="num">Uninsured</th><th class="num">Paper loss / equity</th></tr></thead><tbody>${rows.map(b => `<tr><td data-l="Bank">${esc(b.name)}${b.state ? ` <small class="small">${esc(b.state)}</small>` : ''}</td><td class="num" data-l="Assets">${esc(usdM(b.assets / 1000))}</td><td class="num" data-l="Deposits">${esc(usdM(b.dep / 1000))}</td><td class="num ${b.dep_chg_pct >= 0 ? 'up' : 'down'}" data-l="Change">${esc(chg(b.dep_chg_pct, v => v.toFixed(1) + '%'))}</td><td class="num" data-l="Uninsured">${b.uninsured_pct == null ? '—' : b.uninsured_pct.toFixed(0) + '%'}</td><td class="num" data-l="Loss / equity">${b.unrealized_pct_equity == null ? '—' : chg(b.unrealized_pct_equity, v => v.toFixed(0) + '%')}</td></tr>`).join('')}</tbody></table></div>`;
+  el.insertAdjacentHTML('beforeend', `<p class="note">Largest declines:</p>${tbl(m.slice(0, 10))}<details><summary>Largest increases</summary>${tbl(m.slice(-8).reverse())}</details><p class="note" style="margin-top:8px">Mergers, acquisitions and quarter-end swings at custody banks move deposits too; a fall here is a starting point for a question, not a finding.</p>`);
+  el.insertAdjacentHTML('beforeend', src('fdic_banks'));
+});
+
+panel('p-yields', el => {
+  el.innerHTML = head('yields', 'Treasury yields', 'Daily, constant maturity, as published by the Federal Reserve (H.15).');
+  if (!guard(el, 'yields')) return;
+  el.insertAdjacentHTML('beforeend', legend([['10-year', '--s1'], ['2-year', '--s2'], ['3-month', '--s3']]));
+  line(figure(el), {series: [{name: '10-year', pts: YS['10y'].points, c: '--s1'}, {name: '2-year', pts: YS['2y'].points, c: '--s2', w: 1.4, noDot: true}, {name: '3-month', pts: YS['3m'].points, c: '--s3', w: 1.4, noDot: true}], yFmt: v => v.toFixed(1) + '%', tipFmt: v => v.toFixed(2) + '%'});
+  el.insertAdjacentHTML('beforeend', src('yields'));
+});
+panel('p-dollar', el => {
+  el.innerHTML = head('dollar', 'The dollar against other currencies', 'Fed nominal dollar indexes, January 1997 = 100. Higher = stronger dollar.');
+  if (!guard(el, 'dollar')) return;
+  el.insertAdjacentHTML('beforeend', legend([['Broad', '--s1'], ['Advanced economies', '--s2'], ['Emerging markets', '--s3']]));
+  line(figure(el), {series: [{name: 'Broad', pts: DX.broad.points, c: '--s1'}, {name: 'Advanced economies', pts: DX.advanced.points, c: '--s2', w: 1.4, noDot: true}, {name: 'Emerging markets', pts: DX.emerging.points, c: '--s3', w: 1.4, noDot: true}], yFmt: v => num(v, 0), tipFmt: v => v.toFixed(2)});
+  el.insertAdjacentHTML('beforeend', src('dollar'));
+});
+panel('p-goldprice', el => {
+  el.innerHTML = head('commodity_prices', 'Gold price', 'Monthly average, US dollars per troy ounce (IMF).');
+  if (!guard(el, 'commodity_prices') || !PX.gold) return;
+  line(figure(el, 'short'), {series: [{name: 'Gold', pts: PX.gold.points.slice(-48), c: '--s3'}], yFmt: v => '$' + num(v, 0), tipFmt: v => '$' + num(v, 0)});
+  const c = X.check_gold_price;
+  if (c) { const r = c.recent.at(-1); el.insertAdjacentHTML('beforeend', `<p class="note" style="margin-top:8px">Cross-check: Swiss gold exports in ${esc(day(r[0]))} were valued at $${num(r[1], 0)}/oz by customs vs the IMF's $${num(r[2], 0)} average (${esc(chg(r[3], v => v.toFixed(1) + '%'))}). ${c.matches_within_tolerance} of ${c.dates_compared} months agree within ${c.tolerance}%.</p>`); }
+  el.insertAdjacentHTML('beforeend', src('commodity_prices', 'PCPS · G001.PGOLD.USD.M'));
+});
+panel('p-swissimp', el => tradePanel(el, 'swiss_imports', 'Swiss gold imports by origin', 'Monthly, USD customs value; tonnes are net weight.'));
+
 /* ================= sources ================= */
 panel('principles', el => { el.innerHTML = S.principles.map(p => `<li>${esc(p)}</li>`).join(''); });
 panel('checks', el => {
-  el.innerHTML = ['check_tga', 'check_rrp'].map(k => { const c = X[k]; if (!c) return `<div class="check fail">${esc(k)}: not run (an input was unavailable).</div>`; const pass = c.matches_within_tolerance === c.dates_compared && c.dates_compared > 0; return `<div class="check ${pass ? '' : 'fail'}"><b>${esc(c.title)}</b><br>${esc(c.what)}<br>${c.matches_within_tolerance} of ${c.dates_compared} Wednesdays agree ${c.tolerance ? 'within ' + esc(usdM(c.tolerance)) : 'exactly'}; largest difference ${esc(usdM(c.max_abs_diff))}.</div>`; }).join('');
+  el.innerHTML = ['check_tga', 'check_rrp', 'check_gold_price'].map(k => { const c = X[k]; if (!c) return `<div class="check fail">${esc(k)}: not run (an input was unavailable).</div>`; const pass = c.matches_within_tolerance === c.dates_compared && c.dates_compared > 0; const pctU = c.unit === 'percent', f = v => pctU ? v.toFixed(1) + '%' : usdM(v); return `<div class="check ${pass ? '' : 'fail'}"><b>${esc(c.title)}</b><br>${esc(c.what)}<br>${c.matches_within_tolerance} of ${c.dates_compared} ${pctU ? 'months' : 'Wednesdays'} agree ${c.tolerance ? 'within ' + esc(f(c.tolerance)) : 'exactly'}; largest difference ${esc(f(c.max_abs_diff))}.</div>`; }).join('');
 });
 panel('dstable', el => {
   const tb = el.querySelector('tbody');
-  tb.innerHTML = Object.values(D).map(d => `<tr id="ds-${esc(d.id)}"><td data-l="Dataset">${esc(d.title)}</td><td data-l="Publisher">${esc(d.publisher)}</td><td data-l="As of">${esc(day(d.as_of))}</td><td data-l="Status"><span class="badge ${d.status}">${esc(d.status)}</span></td><td class="num" data-l="Requests">${d.fetches.length}</td><td data-l="Verify">${d.error ? `<span style="color:var(--bad)">${esc(d.error)}</span>` : `<details><summary>Requests &amp; hashes</summary>${d.fetches.map(f => `<div style="font-size:12px;margin:6px 0;overflow-wrap:anywhere"><a href="${esc(f.url)}" rel="noopener">${esc(f.url)}</a><br>${esc(f.retrieved_at)} · HTTP ${f.status} · ${num(f.bytes)} bytes · sha256 ${esc(f.sha256)}</div>`).join('')}<p style="font-size:12px">Terms: ${esc(S.sources[d.source]?.terms_summary)} <a href="${esc(S.sources[d.source]?.terms_url)}" rel="noopener">terms</a></p></details>`}</td></tr>`).join('');
+  tb.innerHTML = Object.values(D).map(d => `<tr id="ds-${esc(d.id)}"><td data-l="Dataset">${esc(d.title)}</td><td data-l="Publisher">${esc(d.publisher)}</td><td data-l="As of">${esc(day(d.as_of))}</td><td data-l="Status"><span class="badge ${d.status}">${esc(d.status)}</span></td><td class="num" data-l="Requests">${d.fetches.length}</td><td data-l="Verify">${d.error ? `<span style="color:var(--bad)">${esc(d.error)}</span>` : `<details><summary>Requests &amp; hashes</summary>${d.fetches.map(f => `<div style="font-size:12px;margin:6px 0;overflow-wrap:anywhere"><a href="${esc(f.url)}" rel="noopener">${esc(f.url)}</a><br>${esc(f.retrieved_at)}${f.cached_at ? ` (re-used from local cache ${esc(f.cached_at)})` : ''} · HTTP ${f.status} · ${num(f.bytes)} bytes · sha256 ${esc(f.sha256)}</div>`).join('')}<p style="font-size:12px">Terms: ${esc(S.sources[d.source]?.terms_summary)} <a href="${esc(S.sources[d.source]?.terms_url)}" rel="noopener">terms</a></p></details>`}</td></tr>`).join('');
 });
 $('foot').textContent = `${S.generator} · built ${S.built_at}${S.public_build ? ' · public build (restricted sources withheld)' : ''}.`;
 }

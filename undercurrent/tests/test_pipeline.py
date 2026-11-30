@@ -282,3 +282,78 @@ def test_build_command_exits_nonzero_when_a_source_failed(tmp_path, monkeypatch)
     monkeypatch.setattr(cli, "run", fake_run("failed"))
     monkeypatch.setattr(_sys, "argv", ["undercurrent", "build", "--no-history", "--allow-errors", "--out", str(tmp_path)])
     assert cli.main() == 0
+
+
+# ---------- prices, research, calendar, cache ----------
+
+def test_spearman_and_permutation_p():
+    from undercurrent import research
+
+    x = list(range(30))
+    assert research.spearman(x, [2 * v for v in x]) == 1.0
+    assert research.spearman(x, [-v for v in x]) == -1.0
+    assert research.spearman([1, 2, 3], [1, 2, 3]) is None  # too few observations to say anything
+    assert research.perm_p(x, x) < 0.01
+    noise = [(v * 7919) % 31 for v in x]  # a fixed scramble, unrelated to x
+    assert research.perm_p(x, noise) > 0.05
+
+
+def test_weekly_test_uses_only_prices_after_release():
+    from undercurrent import research
+
+    weds = ["2026-01-07", "2026-01-14", "2026-01-21", "2026-01-28", "2026-02-04"]
+    signal = [[d, float(i)] for i, d in enumerate(weds)]
+    # Daily prices that jump only on the Wednesday itself: a test that peeked at release day would see it.
+    days = [f"2026-{m:02d}-{d:02d}" for m in (1, 2, 3) for d in range(1, 29)]
+    price = [[d, 100.0 + (50.0 if d == "2026-02-04" else 0.0)] for d in days]
+    r = research.weekly_test(signal, price, lag_days=2, window_days=28)
+    assert r["x"] == [4.0] and r["y"] == [0.0]  # window starts on Friday 6 Feb, after the spike
+
+
+def test_month_end_calendar():
+    from datetime import date
+
+    from undercurrent import derive
+
+    assert derive.weekdays_left_in_month(date(2026, 11, 27)) == 1  # Friday; only Monday 30 Nov remains
+    assert derive.weekdays_left_in_month(date(2026, 11, 30)) == 0
+    srf = ds(id="srf", source="nyfed", data={"points": [["2026-11-12", 1e9], ["2026-11-27", 2.3e10], ["2026-12-31", 7.4e10]]})
+    cal = derive.srf_calendar(srf)
+    assert cal["near_month_end"] == 2 and cal["latest"]["weekdays_left"] == 0
+
+
+def test_gold_unit_value_check_uses_measured_weights_only():
+    from undercurrent import derive
+
+    oz = 1000 / 31.1034768  # troy ounces per kg
+    gold = ds(id="gold_trade", source="comtrade", data={"flows": {"swiss_exports": {"months": [{"period": "2026-09", "partners": [
+        {"usd": 4000 * oz * 100, "kg": 100.0, "kg_estimated": False},
+        {"usd": 1e9, "kg": 1.0, "kg_estimated": True},  # an estimated weight must be ignored
+    ]}]}}})
+    prices = ds(id="commodity_prices", source="imf_pcps", data={"series": {"gold": {"points": [["2026-09", 4000.0]]}}})
+    c = derive.check_gold_unit_value(gold, prices)
+    assert c["recent"][0][1] == 4000.0 and c["recent"][0][3] == 0.0 and c["matches_within_tolerance"] == 1
+
+
+def test_comtrade_cache_keeps_original_provenance(tmp_path):
+    from undercurrent.http import FetchRecord
+    from undercurrent.sources import comtrade
+
+    comtrade.CACHE_DIR = tmp_path
+    try:
+        rec = FetchRecord(url="u", final_url="u", status=200, retrieved_at="2099-01-01T00:00:00Z", sha256="abc", bytes=3, content_type=None)
+        comtrade._cache_put("https://x/y?a=1", [{"k": 1}], rec)
+        comtrade._cache_put("https://x/y?a=2", [], rec)  # empty answers are never cached
+        data, hit = comtrade._cache_get("https://x/y?a=1")
+        assert data == [{"k": 1}] and hit.sha256 == "abc" and hit.retrieved_at == rec.retrieved_at and hit.cached_at
+        assert comtrade._cache_get("https://x/y?a=2") is None
+    finally:
+        comtrade.CACHE_DIR = None
+
+
+def test_fdic_helpers():
+    from undercurrent.sources import fdic
+
+    assert fdic._q("20260930") == "2026-Q3" and fdic._q("20260331") == "2026-Q1"
+    assert fdic._unrealized({"SCHF": 90, "SCHA": 100, "SCAF": 45, "SCAA": 50}) == -15
+    assert fdic._unrealized({"SCHF": 90, "SCHA": 100, "SCAF": None, "SCAA": 50}) is None

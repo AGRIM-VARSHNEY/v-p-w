@@ -9,10 +9,10 @@ import traceback
 from datetime import date, timedelta
 from pathlib import Path
 
-from . import __version__, derive, geo, history
+from . import __version__, derive, geo, history, research
 from .http import utc_now
 from .model import SOURCES, Dataset
-from .sources import bis, cftc, comtrade, ecb, fed_h41, fiscaldata, imf, nyfed, spdr, tic, worldbank
+from .sources import bis, cftc, comtrade, ecb, fdic, fed_h41, fed_rates, fiscaldata, imf, nyfed, spdr, tic, worldbank
 
 ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE = ROOT / "site" / "index.html"
@@ -34,6 +34,10 @@ def jobs(today: date) -> list[tuple[str, str, callable]]:
         ("sofr", "nyfed", lambda: nyfed.reference_rate("sofr", y3, end)),
         ("effr", "nyfed", lambda: nyfed.reference_rate("effr", y3, end)),
         ("fed_balance_sheet", "fed_h41", lambda: fed_h41.balance_sheet(weeks=160)),
+        ("yields", "fed_h15", fed_rates.treasury_yields),
+        ("dollar", "fed_h10", fed_rates.dollar_index),
+        ("commodity_prices", "imf_pcps", lambda: imf.commodity_prices(f"{today.year - 6}-01")),
+        ("fdic_banks", "fdic", lambda: fdic.banks(today.year - 3)),
         ("tic_holders", "ticdata", tic.major_foreign_holders),
         ("cot", "cftc", lambda: cftc.positioning(y5)),
         ("cb_gold", "imf", lambda: imf.gold_reserves(f"{today.year - 4}-01")),
@@ -88,7 +92,7 @@ def health(datasets: dict[str, Dataset], derived: dict) -> dict:
     errors = [{"id": k, "title": d.title, "error": d.error} for k, d in datasets.items() if d.status == "error"]
     stale = [{"id": k, "title": d.title, "as_of": d.as_of} for k, d in datasets.items() if d.status == "stale"]
     checks = []
-    for key in ("check_tga", "check_rrp"):
+    for key in ("check_tga", "check_rrp", "check_gold_price"):
         c = derived.get(key)
         if c and c["dates_compared"] and c["matches_within_tolerance"] < c["dates_compared"]:
             checks.append({"id": key, "title": c["title"], "agree": c["matches_within_tolerance"], "of": c["dates_compared"],
@@ -116,8 +120,10 @@ def health_markdown(h: dict, built_at: str) -> str:
     return "\n".join(lines) + "\n"
 
 
-def run(only: set[str] | None = None, public: bool = False, log=print, history_dir: Path | None = None) -> dict:
+def run(only: set[str] | None = None, public: bool = False, log=print, history_dir: Path | None = None,
+        cache_dir: Path | None = None) -> dict:
     today = date.today()
+    comtrade.CACHE_DIR = cache_dir
     datasets: dict[str, Dataset] = {}
     for ds_id, source, thunk in jobs(today):
         if only and ds_id not in only:
@@ -177,7 +183,10 @@ def _derive(datasets: dict[str, Dataset]) -> tuple[dict, list, dict]:
         "check_tga": derive.reconcile_tga(datasets.get("fed_balance_sheet"), datasets.get("tga_daily")),
         "check_rrp": derive.reconcile_rrp(datasets.get("fed_balance_sheet"), datasets.get("on_rrp")),
         "cot": derive.cot_summary(datasets.get("cot")),
+        "srf_calendar": derive.srf_calendar(datasets.get("srf")),
+        "check_gold_price": derive.check_gold_unit_value(datasets.get("gold_trade"), datasets.get("commodity_prices")),
     }
+    derived["research"] = research.run(datasets, derived)
     return derived, derive.readings(datasets, derived), geo.build(datasets)
 
 

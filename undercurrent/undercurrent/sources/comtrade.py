@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import gzip
+import hashlib
 import json
-from datetime import date
+from dataclasses import replace
+from datetime import date, datetime, timezone
 from pathlib import Path
 
-from ..http import FetchError, fetch
+from ..http import FetchError, FetchRecord, build_url, fetch, utc_now
 from ..model import Dataset
 
 PREVIEW = "https://comtradeapi.un.org/public/v1/preview/C/{freq}/HS"
@@ -16,8 +19,44 @@ ISO_TABLE = Path(__file__).resolve().parent.parent.parent / "site" / "vendor" / 
 GOLD_FLOWS = {
     # (reporter M49 code, flow code): (key, label)
     (757, "X"): ("swiss_exports", "Switzerland: gold exports by destination"),
+    (757, "M"): ("swiss_imports", "Switzerland: gold imports by origin"),
     (699, "M"): ("india_imports", "India: gold imports by origin"),
 }
+
+# Optional on-disk cache. Comtrade allows one month per request and rate-limits hard, so months
+# that are at least CACHE_MIN_AGE_MONTHS old are re-used for up to CACHE_TTL_DAYS before being
+# fetched again (which also picks up any revision). The provenance record keeps the original
+# retrieval time and SHA-256 and adds `cached_at`. Empty answers are never cached.
+CACHE_DIR: Path | None = None
+CACHE_MIN_AGE_MONTHS = 4
+CACHE_TTL_DAYS = 35
+
+
+def _months_old(period: str, today: date) -> int:
+    y, m = int(period[:4]), int(period[4:6]) if len(period) == 6 else 12
+    return (today.year * 12 + today.month) - (y * 12 + m)
+
+
+def _cache_get(url: str) -> tuple[list, FetchRecord] | None:
+    if not CACHE_DIR:
+        return None
+    f = CACHE_DIR / "comtrade" / f"{hashlib.sha256(url.encode()).hexdigest()[:32]}.json.gz"
+    if not f.exists():
+        return None
+    entry = json.loads(gzip.decompress(f.read_bytes()))
+    first = datetime.fromisoformat(entry["record"]["retrieved_at"].replace("Z", "+00:00"))
+    if (datetime.now(timezone.utc) - first).days > CACHE_TTL_DAYS:
+        return None
+    return entry["data"], replace(FetchRecord(**entry["record"]), cached_at=utc_now())
+
+
+def _cache_put(url: str, data: list, rec: FetchRecord) -> None:
+    if not CACHE_DIR or not data:
+        return
+    d = CACHE_DIR / "comtrade"
+    d.mkdir(parents=True, exist_ok=True)
+    payload = json.dumps({"record": {**rec.to_dict(), "cached_at": None}, "data": data}, separators=(",", ":")).encode()
+    (d / f"{hashlib.sha256(url.encode()).hexdigest()[:32]}.json.gz").write_bytes(gzip.compress(payload, mtime=0))
 OIL_IMPORTERS = {156: "China", 699: "India", 842: "USA", 392: "Japan", 410: "Rep. of Korea"}
 
 
@@ -30,16 +69,25 @@ def _year_earlier(period: str) -> str:
     return f"{int(period[:4]) - 1:04d}{period[4:]}"
 
 
-def _query(reporter: int, flow: str, cmd: str, period: str, ds: Dataset, freq: str = "M") -> list[dict]:
+def _query(reporter: int, flow: str, cmd: str, period: str, ds: Dataset, freq: str = "M", today: date | None = None) -> list[dict]:
+    params = {"reporterCode": reporter, "period": period, "cmdCode": cmd, "flowCode": flow}
+    url = build_url(PREVIEW.format(freq=freq), params)
+    cacheable = today is not None and _months_old(period, today) >= CACHE_MIN_AGE_MONTHS
+    if cacheable and (hit := _cache_get(url)):
+        ds.fetches.append(hit[1])
+        return hit[0]
     for _ in range(4):
-        body, rec = fetch(PREVIEW.format(freq=freq), params={"reporterCode": reporter, "period": period, "cmdCode": cmd, "flowCode": flow})
+        body, rec = fetch(PREVIEW.format(freq=freq), params=params)
         doc = json.loads(body)
         if doc.get("statusCode") == 429:  # rate limited inside a 200 response; the fetcher's throttle waits
             continue
         ds.fetches.append(rec)
         if doc.get("error"):
             raise FetchError(f"Comtrade error for {reporter}/{flow}/{cmd}/{period}: {doc['error']}")
-        return doc.get("data") or []
+        data = doc.get("data") or []
+        if cacheable:
+            _cache_put(url, data, rec)
+        return data
     raise FetchError(f"Comtrade kept rate-limiting {reporter}/{flow}/{cmd}/{period}")
 
 
@@ -90,7 +138,7 @@ def _latest(reporter: int, flow: str, cmd: str, today: date, want: int, probe: i
     for i, period in enumerate(_months_back(today, probe + want)):
         if not found and i >= probe:
             break
-        rows = _query(reporter, flow, cmd, period, ds)
+        rows = _query(reporter, flow, cmd, period, ds, today=today)
         if rows:
             found[period] = rows
         if len(found) == want:
@@ -125,6 +173,8 @@ def gold_trade(today: date, months: int = 12, probe: int = 6) -> Dataset:
         "marked 'est.'. Rankings use customs value, which is not flagged as estimated.",
         "Partner country is as recorded by the reporting country's customs; whether it means origin, "
         "consignment or destination follows that reporter's own practice.",
+        "Customs records shipments, not purchases: gold moved into a vault abroad is recorded as an export "
+        "to that country whether or not its owner changed.",
     ]
     return ds
 
@@ -147,15 +197,15 @@ def oil_imports(today: date, probe: int = 8) -> Dataset:
         found = _latest(reporter, "M", "2709", today, 1, probe, ds)
         if found:
             period = next(iter(found))
-            prior = _query(reporter, "M", "2709", _year_earlier(period), ds)
+            prior = _query(reporter, "M", "2709", _year_earlier(period), ds, today=today)
             out[str(reporter)] = {**base, "frequency": "monthly", "latest": _month(period, found[period], partners),
                                   "year_earlier": _month(_year_earlier(period), prior, partners) if prior else None}
             continue
         # No recent monthly release (China reports crude imports to Comtrade annually only): use the latest year.
         for year in (today.year - 1, today.year - 2):
-            rows = _query(reporter, "M", "2709", str(year), ds, freq="A")
+            rows = _query(reporter, "M", "2709", str(year), ds, freq="A", today=today)
             if rows:
-                prior = _query(reporter, "M", "2709", str(year - 1), ds, freq="A")
+                prior = _query(reporter, "M", "2709", str(year - 1), ds, freq="A", today=today)
                 out[str(reporter)] = {**base, "frequency": "annual", "latest": _month(str(year), rows, partners),
                                       "year_earlier": _month(str(year - 1), prior, partners) if prior else None,
                                       "note": f"No monthly release in the last {probe} months; showing calendar-year totals."}
@@ -171,6 +221,8 @@ def oil_imports(today: date, probe: int = 8) -> Dataset:
         "Each importer publishes on its own schedule, so the latest month differs by importer. Importers with no "
         "monthly release in the last 8 months are shown with calendar-year totals and labelled as annual.",
         "Lines on the map join the two countries named in the customs record. They are not shipping routes.",
+        "Origin is as declared to the importer's customs. Cargoes transferred between ships at sea can be declared "
+        "with an origin other than where the oil was produced.",
         "Weights flagged as estimated are UN Comtrade's own estimates and are marked 'est.'.",
     ]
     return ds

@@ -22,15 +22,15 @@ TROY_OZ_PER_TONNE = 1_000_000 / 31.1034768
 _ENTITY = re.compile(r"^[A-Z]{3}$")
 
 
-def _codelist(cl_id: str, ds: Dataset) -> dict[str, str]:
-    body, rec = fetch(f"{BASE}/structure/codelist/IMF.STA/{cl_id}/+", headers={"Accept": "application/json"})
+def _codelist(cl_id: str, ds: Dataset, agency: str = "IMF.STA") -> dict[str, str]:
+    body, rec = fetch(f"{BASE}/structure/codelist/{agency}/{cl_id}/+", headers={"Accept": "application/json"})
     ds.fetches.append(rec)
     doc = json.loads(body)
     return {c["id"]: c.get("name", c["id"]) for c in doc["data"]["codelists"][0]["codes"]}
 
 
-def _data(flow: str, key: str, start: str, ds: Dataset) -> list[dict]:
-    body, rec = fetch(f"{BASE}/data/dataflow/IMF.STA/{flow}/+/{key}", params={"c[TIME_PERIOD]": f"ge:{start}"}, headers=CSV)
+def _data(flow: str, key: str, start: str, ds: Dataset, agency: str = "IMF.STA") -> list[dict]:
+    body, rec = fetch(f"{BASE}/data/dataflow/{agency}/{flow}/+/{key}", params={"c[TIME_PERIOD]": f"ge:{start}"}, headers=CSV)
     ds.fetches.append(rec)
     return list(csv.DictReader(io.StringIO(body.decode("utf-8-sig"))))
 
@@ -143,4 +143,34 @@ def imf_credit(start: str) -> Dataset:
         "The IMF lends in SDR. USD amounts move with the SDR/USD exchange rate, so 12-month changes "
         "are shown in SDR to isolate new lending and repayments."
     )
+    return ds
+
+
+PRICES = {"PGOLD": "gold", "POILBRE": "brent", "POILWTI": "wti", "PCOPP": "copper", "PSILVER": "silver"}
+
+
+def commodity_prices(start: str) -> Dataset:
+    """Monthly average prices from the IMF's Primary Commodity Price System (world series G001, in US dollars)."""
+    ds = Dataset(
+        id="commodity_prices",
+        title="Commodity prices, monthly averages (IMF Primary Commodity Prices)",
+        source="imf_pcps",
+        unit="US dollars (unit per series label)",
+        frequency="Monthly (average of the month)",
+        max_age_days=75,
+        series_codes=[f"PCPS · G001.{k}.USD.M" for k in PRICES],
+    )
+    names = _codelist("CL_PCPS_INDICATOR", ds, agency="IMF.RES")
+    series: dict[str, dict] = {}
+    for r in _data("PCPS", f"G001.{'+'.join(PRICES)}.USD.M", start, ds, agency="IMF.RES"):
+        if r["OBS_VALUE"] in ("", "NaN"):
+            continue
+        key = PRICES[r["INDICATOR"]]
+        s = series.setdefault(key, {"code": r["INDICATOR"], "label": names.get(r["INDICATOR"], r["INDICATOR"]), "points": []})
+        s["points"].append([_month(r["TIME_PERIOD"]), float(r["OBS_VALUE"])])
+    for s in series.values():
+        s["points"].sort()
+    ds.data = {"series": series}
+    ds.as_of = max((s["points"][-1][0] for s in series.values() if s["points"]), default=None)
+    ds.notes.append("Monthly averages of daily prices as compiled by the IMF; labels and units are the IMF's.")
     return ds
