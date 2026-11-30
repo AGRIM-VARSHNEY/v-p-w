@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Undercurrent</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a trading-desk briefing on money flows, every figure sourced
+   IDEA a survey chart of the money system: sea-blue field, legend panels, routes for flows
+   PICTURE Fed net liquidity as a solid mass to the right edge, beside the overnight funding corridor
+   COLOUR ground #fbfbf2, sea #bfe3ee, ink #13242e; magenta lead, blue and contour brown support (validated)
+   TYPE Overpass 800 for figures and headings, Overpass for text
+   LAYOUT laptop: headline + figures across the sea band, two hero charts beneath; phone: stacked, charts full width */
+:root{--bg:#fbfbf2;--sea:#bfe3ee;--panel:#ffffff;--ink:#13242e;--ink2:#4b5e67;--rule:#d8dccf;--s1:#d6127e;--s2:#0a7bb0;--s3:#a8551b;--mute:#a4b0b4;--warn:#8a5a00;--warnbg:#fff1cc;--bad:#a1261c;--badbg:#fde4e1;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0d1c24;--sea:#12303d;--panel:#10252f;--ink:#e4eef1;--ink2:#9db2ba;--rule:#24414d;--s1:#f0509f;--s2:#3b9fe0;--s3:#c97a3a;--mute:#4f6873;--warn:#f2c060;--warnbg:#3a2e10;--bad:#ff9a8f;--badbg:#3d1714;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0d1c24;--sea:#12303d;--panel:#10252f;--ink:#e4eef1;--ink2:#9db2ba;--rule:#24414d;--s1:#f0509f;--s2:#3b9fe0;--s3:#c97a3a;--mute:#4f6873;--warn:#f2c060;--warnbg:#3a2e10;--bad:#ff9a8f;--badbg:#3d1714;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+a{color:var(--s2)}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--sea);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 28px)}
+.brand{font-weight:800;font-size:17px;letter-spacing:-.01em;display:flex;gap:10px;align-items:center}
+.brand svg{flex:none}
+h1{font-weight:800;font-size:clamp(30px,4.2vw,48px);line-height:1.06;letter-spacing:-.02em;margin:18px 0 10px;max-width:22em}
+.dek{font-size:17px;max-width:62ch;margin:0 0 22px;color:var(--ink)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(10.5em,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.kpi{background:var(--panel);padding:12px 14px}
+.kpi .l{font-size:13px;color:var(--ink2);line-height:1.3}
+.kpi .v{font-weight:800;font-size:clamp(22px,2.4vw,28px);letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.kpi .c{font-size:13px;color:var(--ink2);white-space:nowrap}
+.meta{font-size:13px;color:var(--ink2);margin-top:12px}
+.hero{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px;margin-top:20px}
+nav.toc{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--rule);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:6}
+nav.toc .wrap{display:flex;gap:4px 18px;overflow-x:auto;white-space:nowrap;font-size:14px;font-weight:600;padding-block:10px;scrollbar-width:none}
+nav.toc a{color:var(--ink);text-decoration:none;padding:4px 0}
+nav.toc a:hover,nav.toc a:focus-visible{color:var(--s1)}
+section h2{font-weight:800;font-size:clamp(24px,2.8vw,32px);line-height:1.1;letter-spacing:-.02em;margin:0 0 6px}
+section .sub{color:var(--ink2);margin:0 0 20px;max-width:70ch}
+section+section{border-top:1px solid var(--rule)}
+.grid{display:grid;gap:20px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.grid.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.span2{grid-column:span 2}
+.panel{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:16px;display:flex;flex-direction:column}
+.panel h3{font-size:17px;font-weight:800;line-height:1.25;margin:0 0 2px;letter-spacing:-.01em}
+.panel .note{font-size:14px;color:var(--ink2);margin:0 0 10px}
+.fig{position:relative;min-height:240px;flex:1}
+.fig.tall{min-height:320px}
+.fig.short{min-height:170px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+svg text{font:13px Overpass,system-ui,sans-serif;fill:var(--ink2);paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}
+svg .lab{fill:var(--ink);font-weight:600}
+.grid line,.gl{stroke:var(--rule)}
+.src{font-size:13px;color:var(--ink2);margin-top:12px;padding-top:10px;border-top:1px solid var(--rule);overflow-wrap:anywhere;line-height:1.45}
+.src b{color:var(--ink);font-weight:600}
+.badge{display:inline-block;font-size:12px;font-weight:700;padding:1px 7px;border-radius:10px;vertical-align:2px;margin-left:6px;white-space:nowrap}
+.badge.stale{background:var(--warnbg);color:var(--warn)}
+.badge.ok{background:color-mix(in srgb,var(--s2) 14%,transparent);color:var(--s2)}
+.badge.error,.badge.withheld{background:var(--badbg);color:var(--bad)}
+.msg{border:1px dashed var(--rule);border-radius:6px;padding:14px;color:var(--ink2);font-size:14px}
+.rows{display:grid;grid-template-columns:minmax(7em,11em) minmax(0,1fr) max-content;gap:6px 10px;align-items:center;font-size:14px}
+.row{display:contents}
+.row .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .t{position:relative;height:16px}
+.row .t i{position:absolute;top:2px;bottom:2px;border-radius:2px}
+.row .t .ax{position:absolute;top:-3px;bottom:-3px;width:1px;background:var(--ink2);opacity:.5}
+.row .v{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.row .v small{color:var(--ink2);font-size:12px;margin-left:4px}
+.pos{background:var(--s2)}.neg{background:var(--s3)}.lead{background:var(--s1)}.quiet{background:var(--mute)}
+.up{color:var(--s2)}.down{color:var(--s3)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{font-weight:600;color:var(--ink2);text-align:left;border-bottom:1px solid var(--rule);padding:6px 8px;white-space:nowrap}
+td{border-bottom:1px solid var(--rule);padding:6px 8px;vertical-align:top;overflow-wrap:anywhere}
+.msg,.note,.reading{overflow-wrap:anywhere}
+select{max-width:100%}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.readings{display:grid;gap:0;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}
+.reading{padding:12px 0;border-bottom:1px solid var(--rule);display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:12px;font-size:15px}
+.reading .k{font-size:13px;font-weight:700;color:var(--s1);padding-top:2px}
+.how{font-size:14px;color:var(--ink2);margin:16px 0 0;padding-left:18px;max-width:80ch}
+.how li{margin:4px 0}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--ink2);margin-bottom:6px}
+.legend span::before{content:"";display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:6px;vertical-align:3px;background:var(--c)}
+.tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:7px 9px;font-size:13px;line-height:1.4;box-shadow:0 2px 8px rgba(0,0,0,.12);z-index:3;white-space:nowrap;display:none}
+.tip b{font-weight:700}
+select{font:16px Overpass,system-ui,sans-serif;padding:8px 10px;border:1px solid var(--rule);border-radius:6px;background:var(--panel);color:var(--ink);min-height:44px}
+details summary{cursor:pointer;color:var(--s2);font-size:14px;font-weight:600;padding:6px 0}
+.checks{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.check{border-left:3px solid var(--s2);padding:4px 0 4px 12px;font-size:14px}
+.check.fail{border-color:var(--bad)}
+footer{font-size:13px;color:var(--ink2)}
+@media (max-width:900px){.hero,.grid,.grid.three,.checks{grid-template-columns:minmax(0,1fr)}.grid.four{grid-template-columns:repeat(2,minmax(0,1fr))}.span2{grid-column:auto}.readings{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:600px){.grid.four{grid-template-columns:minmax(0,1fr)}.rows{grid-template-columns:minmax(6em,8.5em) minmax(0,1fr) max-content}table{font-size:13px}th,td{padding:6px 4px}.reading{grid-template-columns:minmax(0,1fr);gap:2px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 0}.stack td::before{content:attr(data-l);color:var(--ink2)}}
+@media (prefers-reduced-motion:no-preference){.fig path.draw{transition:opacity .4s}}
+</style>
+</head>
+<body>
+<header class="band top">
+  <div class="wrap">
+    <div class="brand"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M1 8c3-3 6-3 10 0s7 3 10 0M1 14c3-3 6-3 10 0s7 3 10 0" fill="none" stroke="var(--s1)" stroke-width="2.4" stroke-linecap="round"/></svg>Undercurrent</div>
+    <h1 id="headline">The money flows under the price</h1>
+    <p class="dek">Treasury cash, Fed plumbing, gold movements and lending to countries, read straight from the publishers that record them. Every figure links to the exact request it came from. Nothing is estimated.</p>
+    <div class="kpis" id="kpis"></div>
+    <div class="hero">
+      <div class="panel" id="p-netliq"></div>
+      <div class="panel" id="p-corridor"></div>
+    </div>
+    <p class="meta" id="buildmeta"></p>
+  </div>
+</header>
+<nav class="toc" aria-label="Sections"><div class="wrap">
+  <a href="#readings">Readings</a><a href="#plumbing">Dollar plumbing</a><a href="#debt">Who buys U.S. debt</a><a href="#gold">Gold</a><a href="#lending">Lending to countries</a><a href="#euro">Euro-area flows</a><a href="#positioning">Positioning</a><a href="#sources">Sources &amp; checks</a>
+</div></nav>
+<main>
+<section class="band" id="readings"><div class="wrap">
+  <h2>What the data says this week</h2>
+  <p class="sub">Statements computed directly from the latest releases. They describe what was published, not what happens next.</p>
+  <div class="readings" id="readinglist"></div>
+</div></section>
+
+<section class="band" id="plumbing"><div class="wrap">
+  <h2>Where the dollars sit</h2>
+  <p class="sub">The Fed's balance sheet, the Treasury's cash account and the overnight facilities that move money between them.</p>
+  <div class="grid four" id="plumb-multiples"></div>
+  <div class="grid" style="margin-top:20px">
+    <div class="panel" id="p-srf"></div>
+    <div class="panel" id="p-stress"></div>
+  </div>
+  <ul class="how">
+    <li>When the Treasury's account at the Fed (TGA) grows, money leaves bank reserve accounts; when it shrinks, reserves come back. Money parked in the overnight reverse repo works the same way.</li>
+    <li>The Standing Repo Facility is the Fed's lending ceiling for overnight cash. Banks and dealers use it when private repo costs as much or more.</li>
+    <li>Dollar swap lines and discount-window credit are the Fed's emergency taps for foreign central banks and U.S. banks.</li>
+  </ul>
+</div></section>
+
+<section class="band" id="debt"><div class="wrap">
+  <h2>Who is buying U.S. government debt</h2>
+  <p class="sub">Foreign holdings by country, Treasuries held for foreign central banks at the New York Fed, and how each coupon auction was taken up.</p>
+  <div class="grid">
+    <div class="panel" id="p-tic"></div>
+    <div class="panel" id="p-custody"></div>
+    <div class="panel span2" id="p-auctions"></div>
+  </div>
+  <ul class="how">
+    <li>Indirect bidders include foreign central banks bidding through the New York Fed. A higher indirect share and a lower primary-dealer share mean end investors took more of the issue and dealers were left with less.</li>
+    <li>TIC assigns holdings to the country where they are held in custody, which is not always the owner's country (Treasury's own caveat), so Belgium, Luxembourg, the UK and the Cayman Islands partly reflect custody centres.</li>
+  </ul>
+</div></section>
+
+<section class="band" id="gold"><div class="wrap">
+  <h2>Where the gold is going</h2>
+  <p class="sub">Central-bank holdings reported to the IMF, physical shipments recorded by customs, futures positioning, and the largest gold ETF.</p>
+  <div class="grid">
+    <div class="panel" id="p-cbgold"></div>
+    <div class="panel" id="p-swiss"></div>
+    <div class="panel" id="p-india"></div>
+    <div class="panel" id="p-gld"></div>
+  </div>
+  <ul class="how">
+    <li>Official holdings change only when a central bank buys, sells or swaps gold. Each reports to the IMF on its own schedule, so the month differs by row.</li>
+    <li>Swiss customs data show where gold leaving Switzerland, a major refining and transit hub, is sent next; India's show where its imports come from.</li>
+  </ul>
+</div></section>
+
+<section class="band" id="lending"><div class="wrap">
+  <h2>Who is lending to countries</h2>
+  <p class="sub">IMF credit outstanding, every World Bank loan agreement, and which countries' banks are exposed to each borrower.</p>
+  <div class="grid">
+    <div class="panel" id="p-imf"></div>
+    <div class="panel" id="p-wbcountry"></div>
+    <div class="panel span2" id="p-bis"></div>
+    <div class="panel span2" id="p-wbrecent"></div>
+    <div class="panel span2" id="p-wbnet"></div>
+  </div>
+  <ul class="how">
+    <li>IMF credit outstanding rises when a member draws on a programme and falls as it repays. Changes are shown in SDR, the IMF's unit, so exchange-rate moves don't look like new lending.</li>
+    <li>The BIS table answers "whose banks are on the hook": if the borrower country runs into trouble, the lenders at the top carry the largest claims.</li>
+  </ul>
+</div></section>
+
+<section class="band" id="euro"><div class="wrap">
+  <h2>Money moving inside the euro area</h2>
+  <p class="sub">TARGET balances: what each national central bank is owed by, or owes to, the rest of the Eurosystem.</p>
+  <div class="panel" id="p-target"></div>
+  <ul class="how">
+    <li>Cross-border euro payments settle through TARGET. When money moves from banks in one country to banks in another, the receiving central bank's balance rises and the sender's falls. Persistent gaps show where money has gone and stayed.</li>
+  </ul>
+</div></section>
+
+<section class="band" id="positioning"><div class="wrap">
+  <h2>How futures traders are positioned</h2>
+  <p class="sub">Net long minus short contracts by CFTC trader category, with today's managed-money position ranked against the last 156 weekly reports.</p>
+  <div class="grid" id="cot-multiples"></div>
+</div></section>
+
+<section class="band" id="sources"><div class="wrap">
+  <h2>Sources &amp; checks</h2>
+  <p class="sub" id="principles-intro">How every number on this page was obtained.</p>
+  <ul class="how" id="principles" style="margin-top:0"></ul>
+  <h3 style="font-size:17px;margin:24px 0 10px">Cross-publisher checks</h3>
+  <div class="checks" id="checks"></div>
+  <h3 style="font-size:17px;margin:28px 0 10px">Datasets</h3>
+  <div class="scroll"><table class="stack" id="dstable"><thead><tr><th>Dataset</th><th>Publisher</th><th>As of</th><th>Status</th><th class="num">Requests</th><th>Verify</th></tr></thead><tbody></tbody></table></div>
+  <p class="meta">Readings are statements of what the published data shows. They are not forecasts, recommendations or investment advice.</p>
+</div></section>
+</main>
+<footer class="band"><div class="wrap" id="foot"></div></footer>
+
+<script id="snapshot" type="application/json">/*__SNAPSHOT__*/null</script>
+<script>
+{
+let S = null;
+try { S = JSON.parse(document.getElementById('snapshot').textContent); } catch (e) { S = null; }
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+if (!S) {
+  $('headline').textContent = 'No snapshot yet';
+  $('kpis').innerHTML = '<div class="kpi"><div class="l">Run</div><div class="v" style="font-size:18px">python -m undercurrent build</div></div>';
+} else {
+const D = S.datasets, X = S.derived;
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const t = s => { const p = s.length === 7 ? s + '-15' : s.length === 4 ? s + '-07-01' : s.includes('-Q') ? `${s.slice(0,4)}-${String(+s.slice(-1)*3-1).padStart(2,'0')}-15` : s; return Date.parse(p + 'T00:00:00Z'); };
+const day = s => { if (!s) return '—'; if (s.includes('-Q') || s.startsWith('FY')) return s; if (s.length === 7) return `${MON[+s.slice(5,7)-1]} ${s.slice(0,4)}`; if (s.length !== 10) return s; return `${+s.slice(8)} ${MON[+s.slice(5,7)-1]} ${s.slice(0,4)}`; };
+const sign = v => v > 0 ? '+' : v < 0 ? '−' : '';
+const big = (v, unit = 1) => { if (v == null || isNaN(v)) return '—'; const x = Math.abs(v * unit); const s = x >= 1e12 ? (x/1e12).toFixed(2)+'tn' : x >= 1e9 ? (x/1e9).toFixed(1)+'bn' : x >= 1e6 ? (x/1e6).toFixed(0)+'m' : x.toFixed(0); return (v < 0 ? '−' : '') + '$' + s; };
+const usdM = v => big(v, 1e6);
+const ord = n => { const r = Math.round(n), m = r % 100; return r + (m >= 11 && m <= 13 ? 'th' : ['th','st','nd','rd'][r % 10] || 'th'); };
+const axMoney = (mult = 1) => (v, c) => { if (v === 0) return '$0'; const M = c.max * mult, sd = c.step * mult; const [dv, u] = M >= 1e12 ? [1e12, 'tn'] : M >= 1e9 ? [1e9, 'bn'] : M >= 1e6 ? [1e6, 'm'] : [1, '']; const st = sd / dv; const x = v * mult / dv; return (x < 0 ? '−' : '') + '$' + Math.abs(x).toFixed(st >= 1 ? 0 : st >= .1 ? 1 : 2) + u; };
+const chg = (v, f) => v == null ? '—' : sign(v) + f(Math.abs(v)).replace('−','');
+const num = (v, d = 0) => v == null ? '—' : (v < 0 ? '−' : '') + Math.abs(v).toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d});
+const ok = id => D[id] && (D[id].status === 'ok' || D[id].status === 'stale');
+const ser = key => (D.fed_balance_sheet?.data?.series?.[key]?.points) || [];
+const at = (pts, n) => pts.length > n ? pts[pts.length - 1 - n] : null;
+
+function head(id, title, note, asOf) {
+  const d = D[id]; const a = asOf || d?.as_of; const b = d ? `<span class="badge ${d.status}">${d.status === 'ok' ? 'as of ' + esc(day(a)) : d.status === 'stale' ? 'stale · ' + esc(day(a)) : esc(d.status)}</span>` : '';
+  return `<h3>${esc(title)}${b}</h3>${note ? `<p class="note">${note}</p>` : ''}`;
+}
+function src(id, codes) {
+  const d = D[id]; if (!d) return '';
+  const f = d.fetches[d.fetches.length - 1] || {};
+  return `<div class="src"><b>${esc(d.publisher)}</b> · ${esc(codes || d.series_codes.slice(0,2).join('; '))}${d.series_codes.length > 2 && !codes ? '…' : ''} · retrieved ${esc((f.retrieved_at||'').replace('T',' ').replace('Z',' UTC'))} · <a href="${esc(f.url)}" rel="noopener">request</a> · sha256 ${esc((f.sha256||'').slice(0,12))} · <a href="#ds-${esc(id)}">all ${d.fetches.length} requests</a>${d.notes.length ? `<details><summary>Notes from the data</summary>${d.notes.map(n => `<p>${esc(n)}</p>`).join('')}</details>` : ''}</div>`;
+}
+function guard(el, id) {
+  const d = D[id];
+  if (!d) { el.innerHTML += `<div class="msg">Not part of this build.</div>`; return false; }
+  if (d.status === 'error' || d.status === 'withheld') { el.innerHTML += `<div class="msg">${d.status === 'withheld' ? 'Withheld' : 'Unavailable this build'}: ${esc(d.error)}. Nothing is shown in its place.</div>`; return false; }
+  return true;
+}
+function panel(elId, fn) {
+  const el = $(elId); if (!el) return;
+  try { fn(el); } catch (e) { el.innerHTML += `<div class="msg">This panel could not be drawn: ${esc(e.message)}</div>`; console.error(e); }
+}
+
+/* ---- line chart: time on x, one y scale, hover crosshair ---- */
+const charts = [];
+function line(fig, cfg) {
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const tip = document.createElement('div'); tip.className = 'tip'; fig.appendChild(tip);
+  const draw = () => {
+    const W = fig.clientWidth, H = fig.clientHeight; if (!W || !H) return;
+    const all = cfg.series.flatMap(s => s.pts).concat(cfg.band ? cfg.band.lo.concat(cfg.band.hi) : []).filter(p => p[1] != null);
+    if (!all.length) { fig.innerHTML = '<div class="msg">No observations.</div>'; return; }
+    const xs = all.map(p => t(p[0])), x0 = Math.min(...xs), x1 = Math.max(...xs);
+    let y0 = Math.min(...all.map(p => p[1])), y1 = Math.max(...all.map(p => p[1]));
+    if (cfg.zero) { y0 = Math.min(0, y0); y1 = Math.max(0, y1); }
+    if (y0 === y1) { y0 -= 1; y1 += 1; }
+    const step = niceStep((y1 - y0) / 4); y0 = Math.floor(y0 / step) * step; y1 = Math.ceil(y1 / step) * step;
+    const ctx = {step, max: Math.max(Math.abs(y0), Math.abs(y1))}; const yf = v => cfg.yFmt(v, ctx);
+    const labW = cfg.endLabels ? Math.min(110, W * .22) : 8;
+    const m = {l: 8, r: labW, t: 10, b: 24};
+    const yl = Math.max(...range(y0, y1, step).map(v => yf(v).length)) * 7.4 + 8; m.l = yl;
+    const X = v => m.l + (t(v) - x0) / ((x1 - x0) || 1) * (W - m.l - m.r);
+    const Y = v => m.t + (1 - (v - y0) / (y1 - y0)) * (H - m.t - m.b);
+    let g = '';
+    for (const v of range(y0, y1, step)) g += `<line class="gl" x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" ${v === 0 ? 'style="stroke:var(--ink2)"' : ''}/><text x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end">${esc(yf(v))}</text>`;
+    const yrs = []; for (let y = new Date(x0).getUTCFullYear(); y <= new Date(x1).getUTCFullYear() + 1; y++) yrs.push(y);
+    const span = (x1 - x0) / 3.15e10;
+    const ticks = span > 1.6 ? yrs.map(y => [Date.UTC(y,0,1), String(y)]) : yrs.flatMap(y => [0,3,6,9].map(mo => [Date.UTC(y,mo,1), `${MON[mo]} ${String(y).slice(2)}`]));
+    const tk = ticks.filter(k => k[0] >= x0 && k[0] <= x1);
+    const every = Math.ceil(tk.length / Math.max(2, Math.floor((W - m.l - m.r) / 70)));
+    tk.forEach((k, i) => { if (i % every) return; const x = m.l + (k[0] - x0) / ((x1 - x0) || 1) * (W - m.l - m.r); g += `<line class="gl" x1="${x}" x2="${x}" y1="${H - m.b}" y2="${H - m.b + 4}"/><text x="${x}" y="${H - 6}" text-anchor="middle">${k[1]}</text>`; });
+    if (cfg.band) {
+      const lo = new Map(cfg.band.lo), hi = cfg.band.hi.filter(p => lo.has(p[0]));
+      if (hi.length) g += `<path d="M${hi.map(p => `${X(p[0])},${Y(p[1])}`).join('L')}L${hi.slice().reverse().map(p => `${X(p[0])},${Y(lo.get(p[0]))}`).join('L')}Z" fill="var(--sea)" opacity=".8"/>`;
+    }
+    const ends = [];
+    cfg.series.forEach(s => {
+      const pts = s.pts.filter(p => p[1] != null); if (!pts.length) return;
+      const d = (s.step ? pts.map((p, i) => (i ? `H${X(p[0])}V${Y(p[1])}` : `M${X(p[0])},${Y(p[1])}`)) : pts.map((p, i) => `${i ? 'L' : 'M'}${X(p[0])},${Y(p[1])}`)).join('');
+      if (s.area) g += `<path d="${d}L${X(pts[pts.length-1][0])},${Y(Math.max(y0, 0))}L${X(pts[0][0])},${Y(Math.max(y0, 0))}Z" fill="var(${s.c})" opacity=".16"/>`;
+      g += `<path d="${d}" fill="none" stroke="var(${s.c})" stroke-width="${s.w || 2}" ${s.dash ? 'stroke-dasharray="3 3"' : ''} stroke-linejoin="round"/>`;
+      const last = pts[pts.length - 1];
+      if (!s.noDot) g += `<circle cx="${X(last[0])}" cy="${Y(last[1])}" r="3.5" fill="var(${s.c})" stroke="var(--panel)" stroke-width="2"/>`;
+      if (cfg.endLabels && s.name && s.label !== false) ends.push({y: Y(last[1]), x: X(last[0]), name: s.name});
+    });
+    ends.sort((a, b) => a.y - b.y); for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i-1].y < 15) ends[i].y = ends[i-1].y + 15;
+    ends.forEach(e => g += `<text class="lab" x="${e.x + 7}" y="${e.y + 4}">${esc(e.name)}</text>`);
+    g += `<line id="xh" x1="0" x2="0" y1="${m.t}" y2="${H - m.b}" stroke="var(--ink2)" stroke-dasharray="2 3" style="display:none"/><rect x="${m.l}" y="0" width="${Math.max(1, W - m.l - m.r)}" height="${H}" fill="transparent"/>`;
+    let svg = fig.querySelector('svg'); if (!svg) { svg = document.createElementNS(svgNS, 'svg'); fig.insertBefore(svg, tip); }
+    svg.innerHTML = g;
+    const xh = svg.querySelector('#xh');
+    const near = (pts, tx) => { let b = null, bd = Infinity; for (const p of pts) { if (p[1] == null) continue; const dd = Math.abs(t(p[0]) - tx); if (dd < bd) { bd = dd; b = p; } } return b; };
+    svg.onpointermove = ev => {
+      const r = svg.getBoundingClientRect(), px = ev.clientX - r.left; if (px < m.l || px > W - m.r) { svg.onpointerleave(); return; }
+      const tx = x0 + (px - m.l) / (W - m.l - m.r) * (x1 - x0);
+      const ref = near(cfg.series[0].pts, tx); if (!ref) return;
+      xh.setAttribute('x1', X(ref[0])); xh.setAttribute('x2', X(ref[0])); xh.style.display = '';
+      tip.innerHTML = `<b>${esc(day(ref[0]))}</b>` + cfg.series.filter(s => s.name).map(s => { const p = near(s.pts, t(ref[0])); return p ? `<br><span style="color:var(${s.c})">■</span> ${esc(s.name)}: ${esc(cfg.tipFmt ? cfg.tipFmt(p[1]) : yf(p[1]))}${p[0] !== ref[0] ? ` <small>(${esc(day(p[0]))})</small>` : ''}` : ''; }).join('');
+      tip.style.display = 'block'; const tw = tip.offsetWidth; tip.style.left = Math.min(W - tw, Math.max(0, X(ref[0]) + 10)) + 'px'; tip.style.top = '4px';
+    };
+    svg.onpointerleave = () => { xh.style.display = 'none'; tip.style.display = 'none'; };
+  };
+  const ro = new ResizeObserver(draw); ro.observe(fig); charts.push(ro);
+}
+function niceStep(raw) { const p = 10 ** Math.floor(Math.log10(raw || 1)); const n = raw / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p; }
+function range(a, b, s) { const o = []; for (let v = a; v <= b + s / 1e6; v += s) o.push(Math.round(v / s) * s); return o; }
+function legend(items) { return `<div class="legend">${items.map(([n, c]) => `<span style="--c:var(${c})">${esc(n)}</span>`).join('')}</div>`; }
+function figure(el, cls = '') { const f = document.createElement('div'); f.className = 'fig ' + cls; el.appendChild(f); return f; }
+
+/* ---- HTML bar rows, diverging when values go negative ---- */
+function bars(rows, fmt, opt = {}) {
+  const vals = rows.map(r => r.v).filter(v => v != null);
+  const lo = Math.min(0, ...vals), hi = Math.max(0, ...vals), sp = (hi - lo) || 1, z = -lo / sp * 100;
+  return `<div class="rows">${rows.map(r => {
+    const v = r.v ?? 0, w = Math.abs(v) / sp * 100, left = v >= 0 ? z : z - w;
+    const cls = r.cls || (opt.diverge ? (v >= 0 ? 'pos' : 'neg') : 'lead');
+    return `<div class="row"><span class="n" title="${esc(r.title || r.n)}">${esc(r.n)}</span><span class="t">${lo < 0 ? `<span class="ax" style="left:${z}%"></span>` : ''}<i class="${cls}" style="left:${left}%;width:${Math.max(w, .4)}%"></i></span><span class="v">${esc(fmt(r.v))}${r.s ? `<small>${esc(r.s)}</small>` : ''}</span></div>`;
+  }).join('')}</div>`;
+}
+
+/* ================= header ================= */
+panel('kpis', el => {
+  const k = [];
+  const nl = X.net_liquidity?.points || [];
+  if (nl.length > 4) k.push(['Net liquidity', usdM(nl.at(-1)[1]), `${chg(nl.at(-1)[1] - nl.at(-5)[1], usdM)} in 4 weeks`]);
+  const res = ser('reserves'); if (res.length > 4) k.push(['Bank reserves at the Fed', usdM(res.at(-1)[1]), `${chg(res.at(-1)[1] - res.at(-5)[1], usdM)} in 4 weeks`]);
+  if (ok('tga_daily')) { const p = D.tga_daily.data.points; k.push(['Treasury cash (TGA)', usdM(p.at(-1)[1]), `${day(p.at(-1)[0])}`]); }
+  if (ok('on_rrp')) { const p = D.on_rrp.data.points; k.push(['Overnight reverse repo', big(p.at(-1)[1]), day(p.at(-1)[0])]); }
+  if (ok('srf')) { const p = D.srf.data.points; k.push(['Standing repo take-up', big(p.at(-1)[1]), day(p.at(-1)[0])]); }
+  if (ok('sofr')) { const p = D.sofr.data.points; k.push(['SOFR', p.at(-1)[1].toFixed(2) + '%', day(p.at(-1)[0])]); }
+  el.innerHTML = k.map(([l, v, c]) => `<div class="kpi"><div class="l">${esc(l)}</div><div class="v">${esc(v)}</div><div class="c">${esc(c)}</div></div>`).join('');
+  if (ok('srf') && ok('on_rrp')) {
+    const s = D.srf.data.points.at(-1), r = D.on_rrp.data.points.at(-1);
+    if (s[1] > 0) $('headline').textContent = `Banks and dealers borrowed ${big(s[1])} from the Fed's repo backstop on ${day(s[0])}, with the reverse-repo cushion at ${big(r[1])}`;
+    else if (nl.length > 4) $('headline').textContent = `Net dollar liquidity ${nl.at(-1)[1] >= nl.at(-5)[1] ? 'rose' : 'fell'} ${usdM(Math.abs(nl.at(-1)[1] - nl.at(-5)[1]))} in four weeks`;
+  }
+  const st = Object.values(D).reduce((a, d) => (a[d.status] = (a[d.status] || 0) + 1, a), {});
+  $('buildmeta').textContent = `Built ${S.built_at.replace('T', ' ').replace('Z', ' UTC')} from ${Object.keys(D).length} official datasets: ${st.ok || 0} current, ${st.stale || 0} stale, ${(st.error || 0) + (st.withheld || 0)} unavailable or withheld.`;
+});
+
+panel('p-netliq', el => {
+  const nl = X.net_liquidity;
+  el.innerHTML = head('fed_balance_sheet', 'Fed net liquidity', 'Total assets − Treasury cash − overnight reverse repo, each Wednesday.');
+  if (!nl) { el.innerHTML += '<div class="msg">Needs the H.4.1 balance sheet, which is unavailable this build.</div>'; return; }
+  line(figure(el, 'tall'), {series: [{name: 'Net liquidity', pts: nl.points, c: '--s1', w: 2.5}], yFmt: axMoney(1e6), tipFmt: usdM});
+  el.insertAdjacentHTML('beforeend', `<div class="src"><b>Derived</b> · ${esc(nl.formula)}. ${esc(nl.caveat)} <a href="#ds-fed_balance_sheet">Inputs</a></div>`);
+});
+
+panel('p-corridor', el => {
+  el.innerHTML = head('sofr', 'Overnight funding inside the Fed’s band', 'SOFR against the floor (ON RRP rate) and ceiling (SRF minimum bid), last 6 months.');
+  if (!guard(el, 'sofr') || !guard(el, 'on_rrp') || !guard(el, 'srf')) return;
+  const cut = D.sofr.data.points.at(-1)[0]; const from = new Date(t(cut) - 183 * 864e5).toISOString().slice(0, 10);
+  const f = a => a.filter(p => p[0] >= from);
+  el.insertAdjacentHTML('beforeend', legend([['SOFR', '--s1'], ['SOFR 99th percentile', '--s3'], ['Fed band', '--s2']]));
+  line(figure(el, 'tall'), {series: [
+    {name: 'SOFR', pts: f(D.sofr.data.points), c: '--s1', step: true},
+    {name: 'SOFR 99th pct', pts: f(D.sofr.data.p99), c: '--s3', w: 1.2, dash: true, step: true, noDot: true},
+    {name: 'SRF rate (ceiling)', pts: f(D.srf.data.min_bid_rate), c: '--s2', w: 1.2, step: true, noDot: true},
+    {name: 'ON RRP rate (floor)', pts: f(D.on_rrp.data.award_rate), c: '--s2', w: 1.2, step: true, noDot: true}],
+    band: {lo: f(D.on_rrp.data.award_rate), hi: f(D.srf.data.min_bid_rate)}, yFmt: v => v.toFixed(2) + '%'});
+  el.insertAdjacentHTML('beforeend', src('sofr'));
+});
+
+/* ================= readings ================= */
+panel('readinglist', el => {
+  const names = {plumbing: 'Plumbing', treasury_demand: 'U.S. debt', positioning: 'Positioning', gold: 'Gold', sovereign: 'Lending', euro: 'Euro area'};
+  el.innerHTML = S.readings.map(r => `<div class="reading"><span class="k">${esc(names[r.section] || r.section)}</span><span>${esc(r.text)} <a href="#ds-${esc(r.datasets[0])}" style="font-size:13px">source</a></span></div>`).join('') || '<div class="msg">No readings: the underlying datasets were unavailable.</div>';
+});
+
+/* ================= plumbing ================= */
+panel('plumb-multiples', el => {
+  const items = [
+    ['Fed total assets', ser('total_assets'), 'fed_balance_sheet', 'RESPPA_N.WW', '--s2'],
+    ['Bank reserves at the Fed', ser('reserves'), 'fed_balance_sheet', 'RESH4R_N.WW', '--s2'],
+    ['Treasury General Account (daily)', ok('tga_daily') ? D.tga_daily.data.points : [], 'tga_daily', null, '--s3'],
+    ['Overnight reverse repo (daily)', ok('on_rrp') ? D.on_rrp.data.points.map(p => [p[0], p[1] / 1e6]) : [], 'on_rrp', null, '--s1'],
+  ];
+  el.innerHTML = '';
+  items.forEach(([title, pts, id, code, c]) => {
+    const p = document.createElement('div'); p.className = 'panel'; el.appendChild(p);
+    const last = pts.at(-1), yago = pts.find(q => q[0] >= new Date(t(last?.[0] || '2000-01-01') - 365 * 864e5).toISOString().slice(0, 10));
+    p.innerHTML = head(id, title, last ? `<b style="color:var(--ink);font-size:20px">${esc(usdM(last[1]))}</b> · ${esc(chg(last[1] - yago[1], usdM))} vs ${esc(day(yago[0]))}` : '');
+    if (!guard(p, id) || !pts.length) return;
+    line(figure(p, 'short'), {series: [{name: title, pts, c}], yFmt: axMoney(1e6), tipFmt: usdM});
+    p.insertAdjacentHTML('beforeend', src(id, code));
+  });
+});
+
+panel('p-srf', el => {
+  el.innerHTML = head('srf', 'Standing Repo Facility take-up', 'Cash lent by the Fed each day against Treasury and agency collateral.');
+  if (!guard(el, 'srf')) return;
+  const pts = D.srf.data.points.map(p => [p[0], p[1] / 1e9]);
+  line(figure(el), {series: [{name: 'Accepted', pts, c: '--s1', step: true}], yFmt: v => '$' + v.toFixed(0) + 'bn', tipFmt: v => '$' + v.toFixed(2) + 'bn', zero: true});
+  el.insertAdjacentHTML('beforeend', src('srf'));
+});
+
+panel('p-stress', el => {
+  el.innerHTML = head('fed_balance_sheet', 'Emergency taps and the foreign repo pool', 'Wednesday levels, with change from 52 weeks earlier.');
+  if (!guard(el, 'fed_balance_sheet')) return;
+  const rows = [['Discount window: primary credit', 'primary_credit'], ['All Fed loans', 'loans'], ['Dollar swap lines to foreign central banks', 'cb_swaps'], ['Foreign official reverse repo pool', 'rrp_foreign_official'], ['T-bills held by the Fed', 'tbills_held']];
+  el.insertAdjacentHTML('beforeend', `<div class="scroll"><table><thead><tr><th>Line</th><th class="num">Latest</th><th class="num">52 weeks</th></tr></thead><tbody>${rows.map(([n, k]) => { const p = ser(k); const a = p.at(-1), b = at(p, 52); return a ? `<tr><td>${esc(n)}</td><td class="num">${esc(usdM(a[1]))}</td><td class="num ${b && a[1] - b[1] >= 0 ? 'up' : 'down'}">${b ? esc(chg(a[1] - b[1], usdM)) : '—'}</td></tr>` : ''; }).join('')}</tbody></table></div>`);
+  el.insertAdjacentHTML('beforeend', src('fed_balance_sheet', 'RESPPALDP_N.WW, RESPPALD_N.WW, RESH4SCS_N.WW, RESPPLLRF_N.WW, RESPPALGUOB_N.WW'));
+});
+
+/* ================= U.S. debt ================= */
+panel('p-tic', el => {
+  const d = D.tic_holders; el.innerHTML = head('tic_holders', 'Change in holdings by country', d ? `${esc(day(d.data?.months?.[0]))} to ${esc(day(d.as_of))}, USD billions. Latest holding at right.` : '');
+  if (!guard(el, 'tic_holders')) return;
+  const rows = d.data.rows.filter(r => !r.aggregate && r.values.at(-1) != null && r.values[0] != null).map(r => ({n: r.name, v: r.values.at(-1) - r.values[0], s: `$${num(r.values.at(-1), 0)}bn`})).sort((a, b) => b.v - a.v);
+  el.insertAdjacentHTML('beforeend', bars(rows, v => chg(v, x => '$' + x.toFixed(1) + 'bn'), {diverge: true}));
+  const off = d.data.rows.find(r => r.name.startsWith('Of Which: Foreign Official'));
+  const tot = d.data.rows.find(r => r.name.startsWith('Grand Total'));
+  if (tot && off) el.insertAdjacentHTML('beforeend', `<p class="note" style="margin-top:12px">All foreign holders: $${num(tot.values.at(-1), 1)}bn (${chg(tot.values.at(-1) - tot.values[0], x => '$' + x.toFixed(1) + 'bn')}). Of which foreign official: $${num(off.values.at(-1), 1)}bn (${chg(off.values.at(-1) - off.values[0], x => '$' + x.toFixed(1) + 'bn')}).</p>`);
+  el.insertAdjacentHTML('beforeend', src('tic_holders'));
+});
+
+panel('p-custody', el => {
+  el.innerHTML = head('fed_balance_sheet', 'Treasuries held at the NY Fed for foreign official accounts', 'Weekly. A falling line means foreign central banks moved or sold Treasuries out of Fed custody.');
+  if (!guard(el, 'fed_balance_sheet')) return;
+  line(figure(el, 'tall'), {series: [{name: 'Marketable Treasuries in custody', pts: ser('foreign_custody_treasuries'), c: '--s2'}], yFmt: axMoney(1e6), tipFmt: usdM});
+  el.insertAdjacentHTML('beforeend', src('fed_balance_sheet', 'RESH4FG_N.WW'));
+});
+
+panel('p-auctions', el => {
+  const d = D.coupon_auctions; const w = d?.data?.trailing_window || 6;
+  el.innerHTML = head('coupon_auctions', 'Recent note and bond auctions', `Shares of competitive awards. Arrows compare with the previous ${w} auctions of the same security.`);
+  if (!guard(el, 'coupon_auctions')) return;
+  const a = d.data.auctions.slice(-14).reverse();
+  const dv = (r, k, invert) => { const v = r[`${k}_vs_prior${w}`]; if (v == null || Math.abs(v) < .05) return ''; const good = invert ? v < 0 : v > 0; return ` <small class="${good ? 'up' : 'down'}">${v > 0 ? '▲' : '▼'}${Math.abs(v).toFixed(1)}</small>`; };
+  el.insertAdjacentHTML('beforeend', `<div class="scroll"><table class="stack"><thead><tr><th>Auction</th><th>Security</th><th class="num">High yield</th><th class="num">Bid-to-cover</th><th class="num">Indirect</th><th class="num">Direct</th><th class="num">Dealers</th><th class="num">Size</th></tr></thead><tbody>${a.map(r => `<tr><td data-l="Auction">${esc(day(r.auction_date))}</td><td data-l="Security">${esc(r.security_term)}${r.reopening === 'Yes' ? ' (reopening)' : ''} ${esc(r.group.includes('TIPS') ? 'TIPS' : r.group.includes('FRN') ? 'FRN' : '')}</td><td class="num" data-l="High yield">${r.high_yield != null ? r.high_yield.toFixed(3) + '%' : '—'}</td><td class="num" data-l="Bid-to-cover">${r.bid_to_cover?.toFixed(2) ?? '—'}${dv(r, 'bid_to_cover')}</td><td class="num" data-l="Indirect">${r.indirect_pct.toFixed(1)}%${dv(r, 'indirect_pct')}</td><td class="num" data-l="Direct">${r.direct_pct.toFixed(1)}%</td><td class="num" data-l="Dealers">${r.dealer_pct.toFixed(1)}%${dv(r, 'dealer_pct', true)}</td><td class="num" data-l="Size">${esc(big(r.comp_accepted))}</td></tr>`).join('')}</tbody></table></div>`);
+  if (d.status === 'stale') el.insertAdjacentHTML('beforeend', `<p class="note" style="margin-top:10px">FiscalData has not yet loaded results for auctions after ${esc(day(d.as_of))}. They will appear here once the Treasury publishes them to this dataset.</p>`);
+  el.insertAdjacentHTML('beforeend', src('coupon_auctions'));
+});
+
+/* ================= gold ================= */
+panel('p-cbgold', el => {
+  el.innerHTML = head('cb_gold', 'Official gold: biggest 12-month changes', 'Tonnes, each entity to its latest reported month. Holdings at right.');
+  if (!guard(el, 'cb_gold')) return;
+  const e = D.cb_gold.data.entities.filter(r => r.chg_12m != null && Math.abs(r.chg_12m) >= 0.05);
+  const top = e.slice().sort((a, b) => b.chg_12m - a.chg_12m);
+  const pick = top.slice(0, 10).concat(top.slice(-5).filter(r => r.chg_12m < 0 && !top.slice(0, 10).includes(r)));
+  el.insertAdjacentHTML('beforeend', bars(pick.map(r => ({n: r.name.replace(/, (Republic|People's Republic|Islamic Republic|Kingdom|State) of.*$/, ''), v: r.chg_12m, s: `${num(r.value, 0)} t · ${day(r.as_of)}`, title: r.name})), v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + ' t', {diverge: true}));
+  const lag = D.cb_gold.data.entities.filter(r => r.as_of < D.cb_gold.as_of).length;
+  el.insertAdjacentHTML('beforeend', `<p class="note" style="margin-top:12px">${lag} of ${D.cb_gold.data.entities.length} reporting entities have not yet reported ${esc(day(D.cb_gold.as_of))}. Institutions such as the BIS and IMF appear as the IMF lists them.</p>`);
+  el.insertAdjacentHTML('beforeend', src('cb_gold'));
+});
+
+function tradePanel(el, key, title, note) {
+  const f = D.gold_trade?.data?.flows?.[key];
+  el.innerHTML = head('gold_trade', title, note, f?.months?.at(-1)?.period);
+  if (!guard(el, 'gold_trade')) return; if (!f || !f.months.length) { el.insertAdjacentHTML('beforeend', '<div class="msg">No months published in the probe window.</div>'); return; }
+  const m = f.months.at(-1);
+  el.insertAdjacentHTML('beforeend', legend([['Monthly total, customs value', '--s1']]));
+  line(figure(el, 'short'), {series: [{name: 'Total', pts: f.months.map(x => [x.period, x.world_usd]), c: '--s1'}], yFmt: axMoney(1), tipFmt: big, zero: true});
+  el.insertAdjacentHTML('beforeend', `<p class="note" style="margin:12px 0 6px"><b style="color:var(--ink)">${esc(day(m.period))}</b>: ${esc(big(m.world_usd))}${m.world_kg ? `, ${num(m.world_kg / 1000, 1)} t${m.world_kg_estimated ? ' (est. by UN Comtrade)' : ''}` : ''}. Top partners by value:</p>`);
+  el.insertAdjacentHTML('beforeend', bars(m.partners.slice(0, 8).map(p => ({n: p.name, v: p.usd, s: p.kg != null ? `${num(p.kg / 1000, 1)} t${p.kg_estimated ? ' est.' : ''}` : ''})), v => big(v)));
+  el.insertAdjacentHTML('beforeend', src('gold_trade', `reporter ${f.reporter} · flow ${f.flow} · HS 7108`));
+}
+panel('p-swiss', el => tradePanel(el, 'swiss_exports', 'Swiss gold exports by destination', 'Monthly, USD customs value; tonnes are net weight.'));
+panel('p-india', el => tradePanel(el, 'india_imports', 'India gold imports by origin', 'Monthly, USD customs value; tonnes are net weight.'));
+
+panel('p-gld', el => {
+  el.innerHTML = head('gld', 'Gold held by the SPDR Gold Trust (GLD)', 'Tonnes, daily. The largest gold ETF; inflows and outflows move physical metal into or out of its vaults.');
+  if (!guard(el, 'gld')) return;
+  line(figure(el, 'tall'), {series: [{name: 'Tonnes', pts: D.gld.data.points, c: '--s3'}], yFmt: v => num(v, 0) + ' t', tipFmt: v => num(v, 2) + ' t'});
+  el.insertAdjacentHTML('beforeend', src('gld'));
+});
+
+/* ================= lending ================= */
+panel('p-imf', el => {
+  el.innerHTML = head('imf_credit', 'Largest IMF borrowers', 'Credit and loans outstanding, USD. At right: change over 12 months in SDR.');
+  if (!guard(el, 'imf_credit')) return;
+  const m = D.imf_credit.data.members.slice(0, 15);
+  el.insertAdjacentHTML('beforeend', bars(m.map(r => ({n: r.name.replace(/, (Republic|Arab Republic|Islamic Republic|Federal Democratic Republic) of.*$/, ''), v: r.usd, s: r.sdr_chg_12m != null ? `${sign(r.sdr_chg_12m)}SDR ${(Math.abs(r.sdr_chg_12m) / 1e9).toFixed(2)}bn` : '', title: `${r.name} · ${day(r.as_of)}`})), v => big(v)));
+  el.insertAdjacentHTML('beforeend', src('imf_credit'));
+});
+
+panel('p-wbcountry', el => {
+  const d = D.wb_lending; el.innerHTML = head('wb_lending', 'World Bank agreements signed, by country', d?.data ? `Original principal of agreements signed in the ${d.data.window_days} days to ${esc(day(d.data.snapshot))}.` : '');
+  if (!guard(el, 'wb_lending')) return;
+  el.insertAdjacentHTML('beforeend', legend([['IBRD loans', '--s2'], ['IDA credits & grants', '--s3']]));
+  const rows = d.data.by_country.slice(0, 15), mx = rows[0]?.total || 1;
+  el.insertAdjacentHTML('beforeend', `<div class="rows">${rows.map(r => `<div class="row"><span class="n" title="${esc(r.country)}">${esc(r.country)}</span><span class="t"><i class="pos" style="left:0;width:${r.IBRD / mx * 100}%"></i><i class="neg" style="left:calc(${r.IBRD / mx * 100}% + 2px);width:${Math.max(0, r.IDA / mx * 100)}%"></i></span><span class="v">${esc(big(r.total))}<small>${r.count}</small></span></div>`).join('')}</div><p class="note" style="margin-top:8px">Small figure at right: number of agreements.</p>`);
+  el.insertAdjacentHTML('beforeend', src('wb_lending'));
+});
+
+panel('p-bis', el => {
+  el.innerHTML = head('bis_claims', 'Whose banks are exposed to a borrower country', 'Claims of each country\'s banks on the selected country, guarantor (ultimate-risk) basis, USD.');
+  if (!guard(el, 'bis_claims')) return;
+  const C = D.bis_claims.data.countries; const keys = Object.keys(C).sort((a, b) => C[a].name.localeCompare(C[b].name));
+  const pick = keys.includes('TR') ? 'TR' : keys[0];
+  el.insertAdjacentHTML('beforeend', `<label for="biscp" style="font-size:14px;color:var(--ink2)">Borrower country </label><select id="biscp">${keys.map(k => `<option value="${esc(k)}" ${k === pick ? 'selected' : ''}>${esc(C[k].name)}</option>`).join('')}</select><div id="bisout" style="margin-top:14px"></div>`);
+  const show = k => {
+    const c = C[k]; const tot = c.total;
+    $('bisout').innerHTML = `<p class="note"><b style="color:var(--ink);font-size:20px">${esc(usdM(tot?.value))}</b> total claims of all BIS reporting banks on ${esc(c.name)} at ${esc(c.quarter)}${tot?.chg_yoy != null ? ` · ${esc(chg(tot.chg_yoy, usdM))} in a year` : ''}. At right: change in a year.</p>` +
+      bars(c.lenders.slice(0, 12).map(r => ({n: r.name, v: r.value, s: r.chg_yoy != null ? chg(r.chg_yoy, usdM) : 'no year-ago figure'})), usdM) +
+      (c.not_published.length ? `<p class="note" style="margin-top:10px">Not published for this quarter by: ${esc(c.not_published.join(', '))}.</p>` : '');
+  };
+  $('biscp').onchange = e => show(e.target.value); show(pick);
+  const dl = D.bis_claims.data.dimension_labels;
+  el.insertAdjacentHTML('beforeend', src('bis_claims', `WS_CBS_PUB · ${Object.values(dl).join(' · ')}`));
+});
+
+panel('p-wbrecent', el => {
+  const d = D.wb_lending; el.innerHTML = head('wb_lending', 'Latest World Bank agreements', d?.data ? `Signed in the ${d.data.recent_days} days to ${esc(day(d.data.snapshot))}, largest first.` : '');
+  if (!guard(el, 'wb_lending')) return;
+  const r = d.data.recent.slice().sort((a, b) => b.principal_usd - a.principal_usd);
+  const tbl = rs => `<div class="scroll"><table class="stack"><thead><tr><th>Signed</th><th>Country</th><th>Project</th><th>Arm</th><th class="num">Principal</th></tr></thead><tbody>${rs.map(a => `<tr><td data-l="Signed">${esc(day(a.signed))}</td><td data-l="Country">${esc(a.country)}</td><td data-l="Project">${esc(a.project)} <small style="color:var(--ink2)">${esc(a.number)}</small></td><td data-l="Arm">${esc(a.arm)}</td><td class="num" data-l="Principal">${esc(big(a.principal_usd))}</td></tr>`).join('')}</tbody></table></div>`;
+  el.insertAdjacentHTML('beforeend', tbl(r.slice(0, 12)) + (r.length > 12 ? `<details><summary>All ${r.length} agreements</summary>${tbl(r.slice(12))}</details>` : ''));
+  el.insertAdjacentHTML('beforeend', src('wb_lending'));
+});
+
+panel('p-wbnet', el => {
+  const d = D.wb_net_flows; el.innerHTML = head('wb_net_flows', 'World Bank net disbursements', 'Disbursed minus repaid, IBRD and IDA combined, by fiscal year.');
+  if (!guard(el, 'wb_net_flows')) return;
+  const fys = Object.keys(d.data.by_fy).sort(); const full = fys.length > 1 ? fys.at(-2) : fys.at(-1);
+  const rows = d.data.by_fy[full]; const take = rows.slice(0, 8).concat(rows.slice(-6));
+  el.insertAdjacentHTML('beforeend', `<p class="note">FY${esc(full)} (July ${+full - 1} to June ${esc(full)}): largest net recipients, then largest net repayers.${fys.length > 1 ? ` FY${esc(fys.at(-1))} is in progress and not ranked.` : ''}</p>` + bars(take.map(r => ({n: r.country, v: r.net, s: `gross ${big(r.gross)}`})), v => chg(v, big), {diverge: true}));
+  el.insertAdjacentHTML('beforeend', src('wb_net_flows'));
+});
+
+/* ================= euro ================= */
+panel('p-target', el => {
+  el.innerHTML = head('target2', 'TARGET balances since 2008', 'EUR billions, end of month. Above zero: owed by the Eurosystem. Below zero: owes it.');
+  if (!guard(el, 'target2')) return;
+  const s = D.target2.data.series; const hl = {DE: '--s2', IT: '--s3', ES: '--s1'};
+  const order = Object.keys(s).sort((a, b) => (a in hl) - (b in hl));
+  el.insertAdjacentHTML('beforeend', legend([['Germany', '--s2'], ['Italy', '--s3'], ['Spain', '--s1'], ['Other euro-area central banks', '--mute']]));
+  const nm = {DE: 'Germany', IT: 'Italy', ES: 'Spain', FR: 'France', NL: 'Netherlands', LU: 'Luxembourg', FI: 'Finland', IE: 'Ireland', AT: 'Austria', BE: 'Belgium', PT: 'Portugal', GR: 'Greece'};
+  line(figure(el, 'tall'), {series: order.map(k => ({name: nm[k] || k, pts: s[k].points.map(p => [p[0], p[1] / 1000]), c: hl[k] || '--mute', w: hl[k] ? 2.2 : 1, noDot: !hl[k], label: !!hl[k]})).reverse(), yFmt: v => (v < 0 ? '−€' : '€') + num(Math.abs(v), 0) + 'bn', tipFmt: v => (v < 0 ? '−€' : '€') + num(Math.abs(v), 1) + 'bn', zero: true, endLabels: true});
+  el.insertAdjacentHTML('beforeend', src('target2', 'TGB.M.{area}.N.A094T.U2.EUR.E'));
+});
+
+/* ================= positioning ================= */
+panel('cot-multiples', el => {
+  const c = X.cot || {}; el.innerHTML = '';
+  if (!Object.keys(c).length) { el.innerHTML = '<div class="msg">CFTC positioning unavailable this build.</div>'; return; }
+  const order = ['gold', 'silver', 'copper', 'wti_crude'];
+  for (const [key, m] of Object.entries(D.cot.data.markets).sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]))) {
+    const sm = c[key]; if (!sm) continue; const mm = sm.groups.managed_money;
+    const p = document.createElement('div'); p.className = 'panel'; el.appendChild(p);
+    p.innerHTML = head('cot', m.name.split(' - ')[0].replace(/[-\s]*(grade\s*)?#\d+$/i, '').trim().toLowerCase().replace(/^./, x => x.toUpperCase()), `Managed money net <b style="color:var(--ink)">${esc(num(mm.net))}</b> contracts (${esc(mm.net_pct_oi.toFixed(1))}% of open interest) on ${esc(day(sm.date))}: <b style="color:var(--ink)">${esc(ord(mm.pctile))} percentile</b> of ${mm.window_weeks} weeks. 4-week change ${esc(chg(mm.chg_4w, v => num(v)))}.`);
+    p.insertAdjacentHTML('beforeend', legend([['Managed money', '--s1'], ['Swap dealers', '--s2'], ['Producers & merchants', '--s3']]));
+    const w = m.weeks;
+    line(figure(p), {series: [
+      {name: 'Managed money', pts: w.map(x => [x.date, x.managed_money.net]), c: '--s1'},
+      {name: 'Swap dealers', pts: w.map(x => [x.date, x.swap_dealers.net]), c: '--s2', w: 1.4, noDot: true},
+      {name: 'Producers & merchants', pts: w.map(x => [x.date, x.producer_merchant.net]), c: '--s3', w: 1.4, noDot: true}], yFmt: v => num(v / 1000, 0) + 'k', tipFmt: v => num(v), zero: true});
+    p.insertAdjacentHTML('beforeend', src('cot', `72hh-3qpy · contract ${m.code} · ${m.name}`));
+  }
+});
+
+/* ================= sources ================= */
+panel('principles', el => { el.innerHTML = S.principles.map(p => `<li>${esc(p)}</li>`).join(''); });
+panel('checks', el => {
+  el.innerHTML = ['check_tga', 'check_rrp'].map(k => { const c = X[k]; if (!c) return `<div class="check fail">${esc(k)}: not run (an input was unavailable).</div>`; const pass = c.matches_within_tolerance === c.dates_compared && c.dates_compared > 0; return `<div class="check ${pass ? '' : 'fail'}"><b>${esc(c.title)}</b><br>${esc(c.what)}<br>${c.matches_within_tolerance} of ${c.dates_compared} Wednesdays agree ${c.tolerance ? 'within ' + esc(usdM(c.tolerance)) : 'exactly'}; largest difference ${esc(usdM(c.max_abs_diff))}.</div>`; }).join('');
+});
+panel('dstable', el => {
+  const tb = el.querySelector('tbody');
+  tb.innerHTML = Object.values(D).map(d => `<tr id="ds-${esc(d.id)}"><td data-l="Dataset">${esc(d.title)}</td><td data-l="Publisher">${esc(d.publisher)}</td><td data-l="As of">${esc(day(d.as_of))}</td><td data-l="Status"><span class="badge ${d.status}">${esc(d.status)}</span></td><td class="num" data-l="Requests">${d.fetches.length}</td><td data-l="Verify">${d.error ? `<span style="color:var(--bad)">${esc(d.error)}</span>` : `<details><summary>Requests &amp; hashes</summary>${d.fetches.map(f => `<div style="font-size:12px;margin:6px 0;overflow-wrap:anywhere"><a href="${esc(f.url)}" rel="noopener">${esc(f.url)}</a><br>${esc(f.retrieved_at)} · HTTP ${f.status} · ${num(f.bytes)} bytes · sha256 ${esc(f.sha256)}</div>`).join('')}<p style="font-size:12px">Terms: ${esc(S.sources[d.source]?.terms_summary)} <a href="${esc(S.sources[d.source]?.terms_url)}" rel="noopener">terms</a></p></details>`}</td></tr>`).join('');
+});
+$('foot').textContent = `${S.generator} · built ${S.built_at}${S.public_build ? ' · public build (restricted sources withheld)' : ''}.`;
+}
+}
+</script>
+</body>
+</html>
