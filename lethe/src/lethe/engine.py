@@ -337,11 +337,14 @@ class Lethe:
         except ConnectorError as exc:
             res["errors"] = [str(exc)]
             return res  # stay verifying; the next poll tries again (until the deadline)
-        remaining = set(present) | set(leftover)
-        newly_gone = [r for r in gone if r not in remaining]
+        norm = conn.normalize_id
+        remaining_norm = {norm(r) for r in present} | {norm(r) for r in leftover}
+        newly_gone = [r for r in gone if norm(r) not in remaining_norm]
         self.ledger.mark_deleted(tenant.id, cfg.name, newly_gone, job["id"])
         res["verified_gone"] = res.get("verified_gone", 0) + len(newly_gone)
-        res["still_present"] = len(remaining)
+        res["still_present"] = len(remaining_norm)
+        original = {norm(r): r for r in pending}
+        remaining = {original.get(n, n) for n in remaining_norm}
         res["unverified"] = res.get("unverified", 0) + len(unknown)
         res["errors"] = []
         if not remaining:
@@ -406,11 +409,12 @@ class Lethe:
             "errors": [],
             "status": "ok",
         }
+        norm = conn.normalize_id
         ids = list(dict.fromkeys(tracked))
         try:
             if subject_id and conn.can(Capability.DISCOVER):
-                known = set(ids)
-                untracked = [r for r in conn.discover(subject_id) if r not in known]
+                known = {norm(r) for r in ids}
+                untracked = [r for r in dict.fromkeys(conn.discover(subject_id)) if norm(r) not in known]
                 res["untracked_found"] = len(untracked)
                 ids += untracked
             if dry_run:
@@ -437,15 +441,19 @@ class Lethe:
             res["status"] = "failed"
             return res, [], []
 
-        still = set(present) | set(leftover) | failed
-        res["verified_gone"] = len(set(gone) - still)
+        still = {norm(r) for r in present} | {norm(r) for r in leftover} | {norm(r) for r in failed}
+        res["verified_gone"] = len({norm(r) for r in gone} - still)
         res["still_present"] = len(still)
         res["unverified"] = len(unknown)
         if still:
             res["status"] = "partial"
         elif unknown:
             res["status"] = "unverified"
-        return res, [r for r in tracked if r not in still], sorted(still - failed)
+        # Ids still present, in the spelling the ledger knows them by (for background re-checks).
+        original = {norm(r): r for r in ids}
+        failed_norm = {norm(r) for r in failed}
+        still_ids = sorted(original.get(n, n) for n in still - failed_norm)
+        return res, [r for r in tracked if norm(r) not in still], still_ids
 
     def _verify(self, conn: Connector, cfg: StoreConfig, ids: list[str],
                 attempts: int | None = None) -> tuple[list[str], list[str], list[str]]:

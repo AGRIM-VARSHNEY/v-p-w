@@ -36,6 +36,10 @@ class TrackRequest(BaseModel):
     retention_days: float | None = Field(default=None, gt=0)
 
 
+class TrackBatch(BaseModel):
+    items: list[TrackRequest] = Field(min_length=1, max_length=1000)
+
+
 class SubjectRequest(BaseModel):
     subject_id: str = Field(min_length=1)
     discover: bool = False
@@ -158,6 +162,17 @@ def create_app(
         except UnknownStore as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         return {"tracked": n}
+
+    @app.post("/v1/track/batch")
+    def track_batch(req: TrackBatch, tenant: TenantConfig = Depends(tenant_dep)) -> dict:
+        """Used by the auto-tracking client: many writes in one request."""
+        tracked, errors = 0, []
+        for i, it in enumerate(req.items):
+            try:
+                tracked += engine.track(tenant, it.subject_id, it.store, it.record_ids, it.kind, it.retention_days)
+            except UnknownStore as exc:
+                errors.append({"index": i, "error": str(exc)})
+        return {"tracked": tracked, "errors": errors}
 
     @app.post("/v1/subjects/map")
     def subject_map(req: SubjectRequest, tenant: TenantConfig = Depends(tenant_dep)) -> dict:

@@ -108,6 +108,12 @@ class Connector(ABC):
     def check_config(self) -> None:
         """Raise ConnectorError if required options or secrets are missing. Makes no network calls."""
 
+    @staticmethod
+    def normalize_id(record_id: str) -> str:
+        """The store's canonical spelling of an id, so ids written one way and reported
+        back another (e.g. UUIDs with or without dashes) are recognised as the same record."""
+        return record_id
+
     # operations ------------------------------------------------------------
 
     def delete(self, record_ids: list[str]) -> dict[str, Outcome]:

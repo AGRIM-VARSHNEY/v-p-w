@@ -17,12 +17,16 @@ def test_qdrant(make_engine, cloud, monkeypatch):
         q.points[str(i)] = {"user": "priya"}
     q.points["9"] = {"user": "rahul"}
     q.points["a1b2c3d4-0000-0000-0000-000000000001"] = {"user": "priya"}
-    engine.track(tenant, "priya", "vec", ["1", "2"])  # 3, 4, 5 and the UUID were never tracked
+    q.points["0f0e0d0c-0b0a-0908-0706-050403020100"] = {"user": "priya"}
+    # Tracked the way LangChain writes UUIDs (no dashes); Qdrant reports them dashed.
+    engine.track(tenant, "priya", "vec", ["1", "2", "0f0e0d0c0b0a09080706050403020100"])
+    # 3, 4, 5 and the first UUID were never tracked
 
     job = engine.delete_subject(tenant, "priya")
     s = job["stores"][0]
     assert job["status"] == "completed"
-    assert (s["tracked"], s["untracked_found"], s["verified_gone"]) == (2, 4, 6)
+    assert (s["tracked"], s["untracked_found"], s["verified_gone"]) == (3, 4, 7)
+    assert engine.subject_map(tenant, "priya")["total_tracked_records"] == 0  # dash-less id marked deleted too
     assert set(q.points) == {"9"}
 
 

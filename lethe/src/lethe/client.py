@@ -57,6 +57,16 @@ class LetheClient:
             body["retention_days"] = retention_days
         return self._call("POST", "/v1/track", json=body)["tracked"]
 
+    def track_batch(self, items: list[dict]) -> dict:
+        """items: [{"subject_id", "store", "record_ids", "kind"?}, ...] (max 1000 per call).
+        Unknown stores are reported in "errors" and dropped, not retried."""
+        out = {"tracked": 0, "errors": []}
+        for i in range(0, len(items), 1000):
+            res = self._call("POST", "/v1/track/batch", json={"items": items[i:i + 1000]})
+            out["tracked"] += res["tracked"]
+            out["errors"] += res["errors"]
+        return out
+
     def data_map(self, subject_id: str, discover: bool = False) -> dict:
         return self._call("POST", "/v1/subjects/map", json={"subject_id": subject_id, "discover": discover})
 

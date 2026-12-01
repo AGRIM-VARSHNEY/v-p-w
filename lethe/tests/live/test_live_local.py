@@ -69,11 +69,51 @@ def test_qdrant_live(qdrant, live_engine):
 def test_qdrant_wrong_collection_fails_cleanly(qdrant, live_engine):
     _, url, _ = qdrant
     engine, tenant, _ = live_engine(StoreConfig(name="vec", type="qdrant", url=url, collection="does_not_exist_x",
-                                                subject_field="user_id", verify_attempts=1))
+                                                subject_field="user_id", verify_attempts=1), max_attempts=1)
     engine.track(tenant, "priya", "vec", ["1"])
     job = engine.delete_subject(tenant, "priya")
     assert job["status"] == "failed"
     assert "404" in job["stores"][0]["errors"][0]
+
+
+def test_langchain_and_qdrant_client_autotracked_live(qdrant, live_engine):
+    """A RAG app writes through LangChain and qdrant-client with no track() calls;
+    Lethe still deletes everything of one user from the real Qdrant server."""
+    pytest.importorskip("langchain_qdrant")
+    from langchain_core.documents import Document
+    from langchain_core.embeddings import DeterministicFakeEmbedding
+    from langchain_qdrant import QdrantVectorStore
+    from qdrant_client import QdrantClient, models
+
+    from lethe.autotrack import Tracker, track_langchain, track_qdrant
+
+    c, url, name = qdrant
+    engine, tenant, signer = live_engine(
+        StoreConfig(name="docs", type="qdrant", url=url, collection=name,
+                    subject_field="metadata.user_id", verify_attempts=2, verify_delay_seconds=0.5)
+    )
+    tracker = Tracker.for_engine(engine, tenant)  # background thread, like a real app
+
+    # LangChain (embedding size must match the collection: 4)
+    vs = track_langchain(QdrantVectorStore(QdrantClient(url=url), name, DeterministicFakeEmbedding(size=4)),
+                         tracker, store="docs", subject_field="user_id")
+    vs.add_documents([Document("Priya's contract", metadata={"user_id": "priya"}),
+                      Document("Priya's invoice", metadata={"user_id": "priya"}),
+                      Document("Rahul's notes", metadata={"user_id": "rahul"})])
+    # and qdrant-client directly, with LangChain's payload layout
+    raw = track_qdrant(QdrantClient(url=url), tracker, store="docs", subject_field="metadata.user_id")
+    raw.upsert(name, [models.PointStruct(id=str(uuid.uuid4()), vector=[0.1, 0.2, 0.3, 0.4],
+                                         payload={"page_content": "x", "metadata": {"user_id": "priya"}})])
+    assert tracker.flush()
+
+    assert engine.subject_map(tenant, "priya")["total_tracked_records"] == 3
+    job = engine.delete_subject(tenant, "priya")
+    s = job["stores"][0]
+    assert job["status"] == "completed", job
+    assert s["tracked"] == 3 and s["untracked_found"] == 0 and s["verified_gone"] == 3
+    left = c.post(f"/collections/{name}/points/scroll", json={"limit": 100, "with_payload": True}).json()
+    assert [p["payload"]["metadata"]["user_id"] for p in left["result"]["points"]] == ["rahul"]
+    tracker.close()
 
 
 # --- Postgres + pgvector --------------------------------------------------------

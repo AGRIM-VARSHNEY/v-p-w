@@ -6,6 +6,8 @@ reconstructed from its embedding, so a vector left behind is a copy of the data.
 
 from __future__ import annotations
 
+import uuid
+
 from .base import Capability, ConnectorError, HTTPConnector, Outcome, Presence, chunks
 
 
@@ -34,14 +36,25 @@ class QdrantConnector(HTTPConnector):
         self.path  # noqa: B018 - collection is required
 
     @staticmethod
-    def _point_id(rid: str):
-        # Qdrant ids are unsigned integers or UUIDs.
-        return int(rid) if rid.isdigit() else rid
+    def normalize_id(record_id: str) -> str:
+        # Qdrant ids are unsigned integers or UUIDs; UUIDs may be written without
+        # dashes (LangChain does this) but Qdrant always reports them dashed.
+        if record_id.isdigit():
+            return record_id
+        try:
+            return str(uuid.UUID(record_id))
+        except ValueError:
+            return record_id
+
+    @classmethod
+    def _point_id(cls, rid: str):
+        return int(rid) if rid.isdigit() else cls.normalize_id(rid)
 
     def _subject_filter(self, subject_id: str) -> dict:
         return {"must": [{"key": self.opt("subject_field"), "match": {"value": subject_id}}]}
 
     def _existing(self, record_ids: list[str]) -> set[str]:
+        """Normalized ids of the given records that exist."""
         found: set[str] = set()
         for batch in chunks(record_ids, 256):
             resp = self.request(
@@ -49,7 +62,7 @@ class QdrantConnector(HTTPConnector):
                 self.path,
                 json={"ids": [self._point_id(r) for r in batch], "with_payload": False, "with_vector": False},
             )
-            found |= {str(p["id"]) for p in resp.json().get("result") or []}
+            found |= {self.normalize_id(str(p["id"])) for p in resp.json().get("result") or []}
         return found
 
     def delete(self, record_ids):
@@ -57,11 +70,12 @@ class QdrantConnector(HTTPConnector):
         for batch in chunks(sorted(existing), 256):
             self.request("POST", f"{self.path}/delete", params={"wait": "true"},
                          json={"points": [self._point_id(r) for r in batch]})
-        return {rid: Outcome.DELETED if rid in existing else Outcome.NOT_FOUND for rid in record_ids}
+        return {rid: Outcome.DELETED if self.normalize_id(rid) in existing else Outcome.NOT_FOUND
+                for rid in record_ids}
 
     def verify(self, record_ids):
         existing = self._existing(list(record_ids))
-        return {rid: Presence.PRESENT if rid in existing else Presence.GONE for rid in record_ids}
+        return {rid: Presence.PRESENT if self.normalize_id(rid) in existing else Presence.GONE for rid in record_ids}
 
     def discover(self, subject_id):
         ids: list[str] = []
