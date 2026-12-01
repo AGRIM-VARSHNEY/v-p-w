@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lethe dashboard</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="login" class="login" hidden>
+    <form id="login-form" class="card login-card">
+      <h1 class="brand">Lethe</h1>
+      <p class="muted">Prove your AI app forgot a user.</p>
+      <label for="api-key">API key</label>
+      <input id="api-key" name="api-key" type="password" autocomplete="off" required placeholder="lk_...">
+      <p id="login-error" class="error" role="alert" hidden></p>
+      <button type="submit" class="primary">Sign in</button>
+      <p class="hint">The key stays in this browser tab only and is cleared when you close it.</p>
+    </form>
+  </div>
+
+  <div id="shell" class="shell" hidden>
+    <header class="topbar">
+      <span class="brand">Lethe</span>
+      <nav id="nav" aria-label="Main">
+        <a href="#/overview" data-route="overview">Overview</a>
+        <a href="#/users" data-route="users">Find a user</a>
+        <a href="#/deletions" data-route="deletions">Deletions</a>
+        <a href="#/retention" data-route="retention">Retention</a>
+        <a href="#/settings" data-route="settings">Settings</a>
+      </nav>
+      <span class="tenant"><span id="tenant-name"></span><button id="logout" class="link">Sign out</button></span>
+    </header>
+    <main id="view" tabindex="-1"></main>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>

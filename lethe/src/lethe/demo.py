@@ -18,6 +18,79 @@ def _line(char: str = "-") -> None:
     print(char * 78)
 
 
+DEMO_KEY = "demo-key"
+
+
+def build_demo_app(workdir: str | None = None):
+    """A Lethe server with sample data, for exploring the dashboard. Returns (app, api_key)."""
+    from .app import create_app
+    from .crypto import SecretBox
+
+    reset_memory_stores()
+    tmp = Path(workdir or tempfile.mkdtemp(prefix="lethe-dashboard-demo-"))
+    db_path = tmp / "app.db"
+    with sqlite3.connect(db_path) as db:
+        db.execute("CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, user_id TEXT, body TEXT)")
+    fast = {"verify_attempts": 1, "verify_delay_seconds": 0}
+    tenant = TenantConfig(
+        id="acme-ai", name="Acme AI (demo)", api_keys=[DEMO_KEY],
+        stores=[
+            StoreConfig(name="doc-embeddings", type="memory", description="Vector store behind RAG search", **fast),
+            StoreConfig(name="user-memory", type="memory", description="Long-term assistant memory", **fast),
+            StoreConfig(name="llm-traces", type="memory", description="Prompt and answer traces", retention_days=30, **fast),
+            StoreConfig(name="chat-messages", type="sqlite", description="App database", path=str(db_path),
+                        table="messages", subject_column="user_id", **fast),
+            StoreConfig(name="crm-notes", type="memory", description="Support notes", **fast),
+            StoreConfig(name="nightly-backups", type="manual", expires_after_days=35,
+                        note="database backups rotate out after 35 days"),
+            StoreConfig(name="support-model-v3", type="manual", applies_to="tracked",
+                        note="fine-tuned model v3 was trained on these conversations; it can't unlearn them"),
+        ],
+    )
+    settings = Settings(database_path=str(tmp / "lethe.db"), signing_key_path=str(tmp / "signing.pem"),
+                        tenants=[tenant])
+    settings.jobs.retention_interval_hours = None
+    app = create_app(settings, box=SecretBox.generate(), sleep=lambda s: None)
+    engine = app.state.engine
+
+    users = {"priya": 3, "rahul": 2, "meera": 4, "arjun": 2, "kabir": 1}
+    for user, n in users.items():
+        ids = [f"{user}-chunk-{i}" for i in range(n)]
+        for rid in ids:
+            memory_store("doc-embeddings")[rid] = {"subject_id": user}
+        engine.track(tenant, user, "doc-embeddings", ids, kind="embedding")
+        mids = [f"{user}-mem-{i}" for i in range(2)]
+        for rid in mids:
+            memory_store("user-memory")[rid] = {"subject_id": user}
+        engine.track(tenant, user, "user-memory", mids, kind="memory")
+        tids = [f"{user}-trace-{i}" for i in range(3)]
+        for rid in tids:
+            memory_store("llm-traces")[rid] = {"subject_id": user}
+        engine.track(tenant, user, "llm-traces", tids, kind="trace")
+        with sqlite3.connect(db_path) as db:
+            db.executemany("INSERT OR REPLACE INTO messages VALUES (?, ?, ?)",
+                           [(f"{user}-msg-{i}", user, "hello") for i in range(2)])
+        engine.track(tenant, user, "chat-messages", [f"{user}-msg-{i}" for i in range(2)], kind="message")
+        memory_store("crm-notes")[f"{user}-note"] = {"subject_id": user}
+        engine.track(tenant, user, "crm-notes", [f"{user}-note"], kind="note")
+    engine.track(tenant, "meera", "support-model-v3", ["dataset-2026-11#meera"], kind="training_example")
+    memory_store("doc-embeddings")["orphan-chunk-91"] = {"subject_id": "meera"}  # a write nobody tracked
+
+    engine.delete_subject(tenant, "arjun", requested_by="support (ticket #4512)", reason="account closed")
+    engine.delete_subject(tenant, "meera", requested_by="meera (in-app request)", reason="right to erasure")
+    engine.delete_subject(tenant, "kabir", requested_by="privacy@acme.example", reason="GDPR Art. 17 request")
+    return app, DEMO_KEY
+
+
+def serve_demo(port: int = 8090) -> None:
+    import uvicorn
+
+    app, key = build_demo_app()
+    print(f"\nLethe dashboard demo: http://127.0.0.1:{port}/dashboard/   API key: {key}\n"
+          "Try 'Find a user' with priya or rahul. Ctrl-C to stop.\n")
+    uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
+
+
 def run_demo() -> None:
     reset_memory_stores()
     tmp = Path(tempfile.mkdtemp(prefix="lethe-demo-"))

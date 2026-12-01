@@ -7,9 +7,26 @@ database_path: lethe.db
 signing_key_path: lethe_signing_key.pem   # created on first run; back it up, receipts are signed with it
 issuer: your-company-name                 # appears on every receipt
 
+jobs:
+  max_attempts: 5                         # deletion passes before a job ends as partial/failed
+  retry_backoff_seconds: [30, 120, 600, 1800, 7200]
+  retention_interval_hours: 24
+
+# smtp:                                   # needed for email alerts
+#   host: smtp.example.com
+#   port: 587
+#   from_addr: lethe@example.com
+#   username_env: SMTP_USERNAME
+#   password_env: SMTP_PASSWORD
+
 tenants:
   - id: acme-ai
     api_keys: ["change-me-long-random-key"]
+    notify:                               # alerts when a deletion finishes
+      webhook_url: https://api.your-app.com/hooks/lethe
+      webhook_signing_key_env: LETHE_ALERT_SIGNING_KEY
+      email_to: [privacy@your-app.com]
+      events: [partial, failed]           # e.g. only when something needs attention
     stores:
       # --- vector databases --------------------------------------------------
       - name: doc-embeddings
@@ -26,8 +43,9 @@ tenants:
         namespace: prod
         api_key_env: PINECONE_API_KEY
         id_prefix: "{subject_id}#"      # if vector ids start with the user id, untracked copies can be found
-        verify_attempts: 5              # serverless deletes are eventually consistent
+        verify_attempts: 3              # serverless deletes are eventually consistent
         verify_delay_seconds: 3
+        verify_window_seconds: 300
 
       - name: pgvector-chunks
         type: postgres                  # also any Postgres table, e.g. on Supabase (pip install lethe[postgres])
@@ -47,8 +65,10 @@ tenants:
         public_key_env: LANGFUSE_PUBLIC_KEY
         secret_key_env: LANGFUSE_SECRET_KEY
         retention_days: 30              # the retention job deletes traces older than this
-        verify_attempts: 5
-        verify_delay_seconds: 5
+        verify_attempts: 2
+        verify_delay_seconds: 2
+        verify_window_seconds: 600      # Langfuse applies deletes asynchronously (45-105 s in testing):
+                                        # keep re-checking in the background for up to 10 minutes
 
       - name: openai-uploads
         type: openai_files

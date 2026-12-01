@@ -17,7 +17,12 @@ def _serve(args):
     uvicorn.run(create_app(load_settings(args.config)), host=args.host, port=args.port)
 
 
-def _demo(_):
+def _demo(args):
+    if args.serve:
+        from .demo import serve_demo
+
+        serve_demo(args.port)
+        return
     from .demo import run_demo
 
     run_demo()
@@ -104,6 +109,8 @@ def main(argv: list[str] | None = None) -> None:
     p.set_defaults(func=_serve)
 
     p = sub.add_parser("demo", help="walk through a full deletion with in-memory stores")
+    p.add_argument("--serve", action="store_true", help="start a server with sample data and open the dashboard")
+    p.add_argument("--port", type=int, default=8090)
     p.set_defaults(func=_demo)
 
     p = sub.add_parser("worker", help="run the background job worker on its own (e.g. next to several API servers)")
