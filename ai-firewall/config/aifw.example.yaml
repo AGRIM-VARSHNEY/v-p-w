@@ -1,0 +1,57 @@
+# AI Firewall example configuration.
+# Copy to config/aifw.yaml and edit. Run with:  aifw serve --config config/aifw.yaml
+
+database_path: aifw.db
+
+# Enables /admin/events and /admin/stats. Use a long random value.
+admin_key: change-me-admin-key
+
+# Requests with no X-AIFW-Key header are treated as this tenant.
+# Convenient locally; remove in production.
+anonymous_tenant: demo
+
+upstreams:
+  openai: https://api.openai.com
+  anthropic: https://api.anthropic.com
+
+tenants:
+  - id: demo
+    api_keys: ["aifw_demo_key_change_me"]
+    policy: default
+    # The model may embed images and links from these domains (and subdomains).
+    allowed_domains: ["example.com"]
+    # Put real PII back into answers after the model only saw placeholders.
+    restore_pii: true
+    trusted_roles: ["system", "developer"]
+    block_message: "Sorry, this was blocked by our security filter."
+    # Route this tenant to any OpenAI-compatible provider instead:
+    # upstreams:
+    #   openai: https://api.groq.com/openai
+
+# Every policy starts from the built-in defaults (see src/aifw/config.py);
+# list only the categories you want to change.
+# Actions: allow | log | redact | block
+# Severities: low | medium | high | critical
+policies:
+  default: {}
+
+  strict:
+    input:
+      prompt_injection: {action: block, min_severity: medium}
+      pii: {action: redact}
+    output:
+      pii: {action: redact}
+      exfiltration: {action: block, min_severity: medium}
+
+  monitor_only:
+    input:
+      prompt_injection: {action: log}
+      pii: {action: log}
+      secret: {action: log}
+      hidden_text: {action: log}
+      canary_leak: {action: log}
+    output:
+      system_prompt_leak: {action: log}
+      canary_leak: {action: log}
+      exfiltration: {action: log}
+      secret: {action: log}
