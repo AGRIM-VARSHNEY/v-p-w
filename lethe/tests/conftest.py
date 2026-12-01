@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import os
+import uuid
+
 import pytest
 
 from lethe.config import JobSettings, Settings, StoreConfig, TenantConfig
@@ -54,7 +57,25 @@ def clock() -> Clock:
 
 
 @pytest.fixture
-def make_engine(cloud, signer, clock):
+def db_target():
+    """SQLite in memory by default; set LETHE_TEST_DATABASE_URL to run on Postgres
+    (each test gets its own schema, dropped afterwards)."""
+    url = os.environ.get("LETHE_TEST_DATABASE_URL")
+    if not url:
+        yield ":memory:"
+        return
+    psycopg = pytest.importorskip("psycopg")
+    schema = f"t_{uuid.uuid4().hex[:12]}"
+    with psycopg.connect(url, autocommit=True) as conn:
+        conn.execute(f"CREATE SCHEMA {schema}")
+    sep = "&" if "?" in url else "?"
+    yield f"{url}{sep}options=-csearch_path%3D{schema}"
+    with psycopg.connect(url, autocommit=True) as conn:
+        conn.execute(f"DROP SCHEMA {schema} CASCADE")
+
+
+@pytest.fixture
+def make_engine(cloud, signer, clock, db_target):
     engines: list[Lethe] = []
 
     def _make(*stores: StoreConfig, tenant_id: str = "acme", notifier=None, notify=None,
@@ -62,7 +83,7 @@ def make_engine(cloud, signer, clock):
         tenant = TenantConfig(id=tenant_id, api_keys=["key"], stores=list(stores), notify=notify)
         settings = Settings(tenants=[tenant], jobs=JobSettings(**job_settings))
         sleeps: list[float] = []
-        engine = Lethe(settings, Ledger(":memory:"), signer, transport=cloud.transport, sleep=sleeps.append,
+        engine = Lethe(settings, Ledger(db_target), signer, transport=cloud.transport, sleep=sleeps.append,
                        clock=clock, notifier=notifier)
         engine.sleeps = sleeps  # type: ignore[attr-defined]
         engines.append(engine)

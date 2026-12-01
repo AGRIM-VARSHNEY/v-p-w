@@ -44,7 +44,10 @@ class NotifyConfig(BaseModel):
     """Where to send alerts when a deletion job finishes."""
 
     webhook_url: str | None = None
-    webhook_secret_env: str | None = None  # HMAC-signs the webhook body, like webhook stores
+    # HMAC-signs the webhook body, like webhook stores: a stored secret's name
+    # (hosted) or an environment variable (config-file tenants).
+    webhook_signing_key_secret: str | None = None
+    webhook_signing_key_env: str | None = None
     email_to: list[str] = Field(default_factory=list)
     events: list[str] = Field(default_factory=lambda: list(FINAL_STATUSES))
 
@@ -75,17 +78,35 @@ class JobSettings(BaseModel):
 
 class TenantConfig(BaseModel):
     id: str
-    # Keys the tenant's app sends in the X-Lethe-Key header.
-    # TODO(prod): store only hashes of these.
+    # Keys the tenant's app sends in the X-Lethe-Key header. Only for tenants in
+    # the config file; hosted tenants get generated keys stored as hashes.
     api_keys: list[str] = Field(default_factory=list)
     stores: list[StoreConfig] = Field(default_factory=list)
     notify: NotifyConfig | None = None
+    name: str | None = None
+    # True for tenants created through the admin API (hosted mode): their
+    # config lives in the database and is held to the hosted security rules.
+    managed: bool = False
 
     def store(self, name: str) -> StoreConfig | None:
         for s in self.stores:
             if s.name == name:
                 return s
         return None
+
+
+HOSTED_STORE_TYPES = ["qdrant", "pinecone", "postgres", "mem0", "langfuse", "openai_files", "webhook", "manual"]
+
+
+class HostedSettings(BaseModel):
+    """Rules for tenants created through the admin API."""
+
+    # Store types hosted tenants may add. sqlite/memory touch the server itself, so never.
+    allowed_store_types: list[str] = Field(default_factory=lambda: list(HOSTED_STORE_TYPES))
+    # Off by default: hosted tenants can only reach public https endpoints (no SSRF).
+    allow_private_network: bool = False
+    allow_http: bool = False
+    max_stores_per_tenant: int = 50
 
 
 class Settings(BaseModel):
@@ -102,10 +123,18 @@ class Settings(BaseModel):
     tenants: list[TenantConfig] = Field(default_factory=list)
     jobs: JobSettings = Field(default_factory=JobSettings)
     smtp: SMTPSettings | None = None
+    hosted: HostedSettings = Field(default_factory=HostedSettings)
+    # Enables the /admin API (creating tenants and keys). Prefer LETHE_ADMIN_KEY
+    # in the environment over writing it here.
+    admin_key: str | None = None
 
     @property
     def database_target(self) -> str:
         return self.database_url or os.environ.get("LETHE_DATABASE_URL") or self.database_path
+
+    @property
+    def admin_key_value(self) -> str | None:
+        return os.environ.get("LETHE_ADMIN_KEY") or self.admin_key
 
     def tenant_by_key(self, key: str | None) -> TenantConfig | None:
         if not key:

@@ -120,7 +120,7 @@ def test_eventual_consistency_is_retried(make_engine, cloud, monkeypatch):
 
     # With a single attempt and no retries, the lag shows up as "still present".
     engine2, tenant2 = make_engine(store("pc", "pinecone", url="https://pc.test", api_key_env="PC_KEY"),
-                                   max_attempts=1)
+                                   tenant_id="acme2", max_attempts=1)
     fake.vectors["v2"] = {}
     engine2.track(tenant2, "priya", "pc", ["v2"])
     job = engine2.delete_subject(tenant2, "priya")
@@ -133,7 +133,7 @@ def test_unverifiable_store_is_flagged(make_engine, cloud, monkeypatch):
     backend = FakeWebhookBackend()
     cloud.add("app.test", backend)
     engine, tenant = make_engine(
-        store("crm", "webhook", url="https://app.test/lethe", secret_env="WH_SECRET", capabilities=["delete"])
+        store("crm", "webhook", url="https://app.test/lethe", signing_key_env="WH_SECRET", capabilities=["delete"])
     )
     backend.rows["c1"] = "priya"
     engine.track(tenant, "priya", "crm", ["c1"])
@@ -150,7 +150,7 @@ def test_store_that_claims_deletion_but_keeps_data_is_caught(make_engine, cloud,
     backend.lie = True  # answers "deleted" but keeps the rows
     cloud.add("app.test", backend)
     engine, tenant = make_engine(
-        store("crm", "webhook", url="https://app.test/lethe", secret_env="WH_SECRET",
+        store("crm", "webhook", url="https://app.test/lethe", signing_key_env="WH_SECRET",
               capabilities=["delete", "verify", "discover"]),
         max_attempts=3, retry_backoff_seconds=[10, 100],
     )

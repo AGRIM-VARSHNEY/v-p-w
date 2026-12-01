@@ -47,37 +47,27 @@ def _verify_receipt(args):
     sys.exit(0 if ok else 1)
 
 
-def _build_engine(config_path):
+def _runtime(config_path):
     from .config import load_settings
-    from .crypto import SecretBox
-    from .engine import Lethe
-    from .ledger import Ledger
-    from .notify import Notifier
-    from .receipts import Signer
+    from .runtime import build_runtime
 
-    settings = load_settings(config_path)
-    engine = Lethe(settings, Ledger(settings.database_target), Signer.load_or_create(settings.signing_key_path),
-                   box=SecretBox.load_or_create(settings.master_key_path), notifier=Notifier(settings))
-    return settings, engine
+    return build_runtime(load_settings(config_path))
 
 
 def _engine(args):
-    settings, engine = _build_engine(args.config)
-    tenant = settings.tenant_by_id(args.tenant)
+    rt = _runtime(args.config)
+    tenant = rt.registry.by_id(args.tenant)
     if tenant is None:
-        sys.exit(f"no tenant '{args.tenant}' in the config")
-    return engine, tenant
+        sys.exit(f"no tenant '{args.tenant}' (in the config file or created through the admin API)")
+    return rt.engine, tenant
 
 
 def _worker(args):
     import logging
     import time
 
-    from .worker import Worker
-
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    settings, engine = _build_engine(args.config)
-    worker = Worker(engine, lambda: [t.id for t in settings.tenants])
+    worker = _runtime(args.config).worker
     if args.once:
         out = worker.run_once()
         print(json.dumps({"jobs": [(j["id"], j["status"]) for j in out["jobs"]],

@@ -162,7 +162,7 @@ def test_alerts_by_webhook_and_real_smtp(make_engine, cloud, monkeypatch, smtp_s
     settings = Settings(smtp=SMTPSettings(host="127.0.0.1", port=port, from_addr="lethe@example.com",
                                           starttls=False))
     notifier = Notifier(settings, transport=cloud.transport)
-    notify = NotifyConfig(webhook_url="https://hooks.test/lethe", webhook_secret_env="HOOK_SECRET",
+    notify = NotifyConfig(webhook_url="https://hooks.test/lethe", webhook_signing_key_env="HOOK_SECRET",
                           email_to=["privacy@example.com"])
     engine, tenant = make_engine(store("vectors"), store("backups", "manual", note="backups rotate",
                                                          expires_after_days=35),
@@ -193,7 +193,7 @@ def test_alerts_respect_event_filter_and_survive_failures(make_engine, cloud, mo
     seed(engine, tenant, "vectors", "a", ["a1"])
     assert "notifications" not in engine.delete_subject(tenant, "a")  # completed isn't in the filter
 
-    engine2, tenant2 = make_engine(store("vectors"), notifier=notifier,
+    engine2, tenant2 = make_engine(store("vectors"), tenant_id="acme2", notifier=notifier,
                                    notify=NotifyConfig(webhook_url="https://hooks.test/x"))
     seed(engine2, tenant2, "vectors", "b", ["b1"])
     job = engine2.delete_subject(tenant2, "b")

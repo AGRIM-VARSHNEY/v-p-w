@@ -25,6 +25,7 @@ from .config import Settings, StoreConfig, TenantConfig
 from .connectors import Capability, Connector, ConnectorError, ManualConnector, Outcome, Presence, build_connector
 from .crypto import SecretBox
 from .ledger import PENDING_STATUSES, Ledger
+from .netguard import OPEN
 from .receipts import Signer, receipt_hash
 from .util import DAY, iso, new_id, now, subject_ref
 
@@ -70,7 +71,7 @@ class Lethe:
         box: SecretBox | None = None,
         notifier=None,
         clock: Callable[[], float] = now,
-        tenant_resolver: Callable[[str], TenantConfig | None] | None = None,
+        registry=None,
     ):
         self.settings = settings
         self.ledger = ledger
@@ -80,7 +81,8 @@ class Lethe:
         self.box = box or SecretBox.generate()
         self.notifier = notifier
         self.clock = clock
-        self._tenant_resolver = tenant_resolver or settings.tenant_by_id
+        self.registry = registry  # hosted tenants, secrets and network rules
+        self._tenant_resolver = registry.by_id if registry is not None else settings.tenant_by_id
         self._connectors: dict[tuple[str, str], tuple[str, Connector]] = {}
         self._lock = threading.Lock()
 
@@ -96,13 +98,20 @@ class Lethe:
 
     def connector(self, tenant: TenantConfig, cfg: StoreConfig) -> Connector:
         key = (tenant.id, cfg.name)
-        fingerprint = cfg.model_dump_json()
+        if self.registry is not None:
+            secrets = self.registry.secret_lookup(tenant)
+            guard = self.registry.guard_for(tenant)
+            version = self.registry.secrets_version(tenant.id)
+        else:
+            secrets, guard, version = None, OPEN, 0
+        # Rebuilt when the store's config, the tenant's secrets or the network rules change.
+        fingerprint = f"{cfg.model_dump_json()}|{version}|{guard.enabled}"
         with self._lock:
             cached = self._connectors.get(key)
-            if cached is None or cached[0] != fingerprint:  # rebuilt when the store's config changes
+            if cached is None or cached[0] != fingerprint:
                 if cached:
                     cached[1].close()
-                cached = (fingerprint, build_connector(cfg, self.transport))
+                cached = (fingerprint, build_connector(cfg, self.transport, secrets, guard))
                 self._connectors[key] = cached
             return cached[1]
 

@@ -18,6 +18,7 @@ import httpx
 
 from .config import Settings, TenantConfig
 from .connectors.webhook import sign_webhook
+from .netguard import BlockedAddress
 
 log = logging.getLogger("lethe")
 
@@ -31,13 +32,11 @@ _SUBJECTS = {
 
 class Notifier:
     def __init__(self, settings: Settings, transport: httpx.BaseTransport | None = None,
-                 smtp_factory: Callable[..., smtplib.SMTP] | None = None,
-                 secret_resolver: Callable[[TenantConfig, str], str | None] | None = None):
+                 smtp_factory: Callable[..., smtplib.SMTP] | None = None, registry=None):
         self.settings = settings
         self.transport = transport
         self.smtp_factory = smtp_factory
-        # Hosted mode resolves secrets from the tenant's encrypted store; otherwise env vars.
-        self.secret_resolver = secret_resolver or (lambda tenant, name: os.environ.get(name))
+        self.registry = registry  # for hosted tenants' stored secrets and network rules
 
     def job_finished(self, tenant: TenantConfig, job: dict, receipt: dict | None) -> list[dict]:
         cfg = tenant.notify
@@ -46,15 +45,28 @@ class Notifier:
         event = f"deletion.{job['status']}"
         results = []
         if cfg.webhook_url:
-            results.append(self._webhook(tenant, cfg.webhook_url, cfg.webhook_secret_env, event, job, receipt))
+            results.append(self._webhook(tenant, cfg, event, job, receipt))
         if cfg.email_to:
             results.append(self._email(tenant, cfg.email_to, job, receipt))
         return results
 
-    def _webhook(self, tenant, url, secret_name, event, job, receipt) -> dict:
+    def _signing_key(self, tenant: TenantConfig, cfg) -> str | None:
+        if cfg.webhook_signing_key_secret and self.registry is not None:
+            return self.registry.get_secret(tenant.id, cfg.webhook_signing_key_secret)
+        if cfg.webhook_signing_key_env and not tenant.managed:
+            return os.environ.get(cfg.webhook_signing_key_env)
+        return None
+
+    def _webhook(self, tenant, cfg, event, job, receipt) -> dict:
+        url = cfg.webhook_url
+        if self.registry is not None:
+            try:
+                self.registry.guard_for(tenant).url(url)
+            except BlockedAddress as exc:
+                return {"channel": "webhook", "ok": False, "error": str(exc)}
         body = json.dumps({"event": event, "tenant_id": tenant.id, "job": job, "receipt": receipt}).encode()
         headers = {"content-type": "application/json", "x-lethe-event": event}
-        secret = self.secret_resolver(tenant, secret_name) if secret_name else None
+        secret = self._signing_key(tenant, cfg)
         if secret:
             ts = str(int(time.time()))
             headers["x-lethe-timestamp"] = ts

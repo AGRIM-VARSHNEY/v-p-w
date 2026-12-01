@@ -65,7 +65,7 @@ tenants:
       - name: crm
         type: webhook                   # you implement /delete, /verify (and optionally /discover) in your backend
         url: https://api.your-app.com/internal/lethe
-        secret_env: LETHE_WEBHOOK_SECRET
+        signing_key_env: LETHE_WEBHOOK_SECRET
         capabilities: [delete, verify, discover]
 
       # --- places that can't be deleted on request: listed honestly on receipts -----

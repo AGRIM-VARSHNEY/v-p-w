@@ -1,0 +1,42 @@
+# Hosted Lethe: API server(s) + background worker(s) + Postgres.
+#   export LETHE_MASTER_KEY=$(python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())")
+#   export LETHE_ADMIN_KEY=$(python -c "import secrets; print(secrets.token_urlsafe(32))")
+#   docker compose -f deploy/docker-compose.hosted.yml up -d --scale worker=2
+# Put TLS (a load balancer or reverse proxy) in front of port 8090 before exposing it.
+
+x-lethe: &lethe
+  build: ..
+  environment:
+    LETHE_CONFIG: /config/lethe.hosted.yaml
+    LETHE_DATABASE_URL: postgresql://lethe:${POSTGRES_PASSWORD:-change-me}@db:5432/lethe
+    LETHE_MASTER_KEY: ${LETHE_MASTER_KEY:?set LETHE_MASTER_KEY}
+    LETHE_ADMIN_KEY: ${LETHE_ADMIN_KEY:?set LETHE_ADMIN_KEY}
+  volumes:
+    - ../config:/config:ro
+    - lethe-data:/data
+  depends_on: [db]
+  restart: unless-stopped
+
+services:
+  api:
+    <<: *lethe
+    command: ["lethe", "serve", "--host", "0.0.0.0", "--port", "8090"]
+    ports: ["8090:8090"]
+
+  worker:
+    <<: *lethe
+    command: ["lethe", "worker"]
+
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: lethe
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+      POSTGRES_DB: lethe
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+volumes:
+  lethe-data:
+  pg-data:

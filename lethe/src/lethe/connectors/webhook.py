@@ -10,7 +10,7 @@ Every request carries X-Lethe-Timestamp and X-Lethe-Signature:
   hex(HMAC-SHA256(secret, f"{timestamp}.{body}"))
 so the backend can reject requests that don't come from Lethe.
 
-Options: url, secret_env, capabilities (list; default [delete, verify]).
+Options: url, signing_key_env, capabilities (list; default [delete, verify]).
 """
 
 from __future__ import annotations
@@ -50,14 +50,14 @@ class WebhookConnector(HTTPConnector):
 
     def check_config(self) -> None:
         super().check_config()
-        self.secret("secret_env")
+        self.secret("signing_key_env")
         self.capabilities  # noqa: B018 - validates capability names
 
     def _post(self, path: str, payload: dict) -> dict:
         body = json.dumps(payload).encode()
         ts = str(int(time.time()))
         headers = {"content-type": "application/json", "x-lethe-timestamp": ts,
-                   "x-lethe-signature": sign_webhook(self.secret("secret_env"), ts, body)}
+                   "x-lethe-signature": sign_webhook(self.secret("signing_key_env"), ts, body)}
         data = self.request("POST", path, content=body, headers=headers).json()
         if not isinstance(data, dict):
             raise ConnectorError(f"webhook store '{self.name}': {path} returned non-object JSON")

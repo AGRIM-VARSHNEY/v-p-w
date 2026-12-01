@@ -14,6 +14,7 @@ import re
 import sqlite3
 from typing import Any
 
+from ..netguard import BlockedAddress
 from .base import Capability, Connector, ConnectorError, Outcome, Presence, chunks
 
 _IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$")
@@ -132,6 +133,18 @@ class PostgresConnector(SQLConnector):
     def connect(self):
         try:
             import psycopg  # type: ignore
+            from psycopg.conninfo import conninfo_to_dict
         except ImportError as exc:
             raise ConnectorError("postgres stores need the psycopg package: pip install 'psycopg[binary]'") from exc
-        return psycopg.connect(self.secret("dsn_env"))
+        dsn = self.secret("dsn_env")
+        if self.guard.enabled:
+            params = conninfo_to_dict(dsn)
+            hosts = [h for h in str(params.get("host") or "").split(",") if h]
+            if not hosts or any(h.startswith("/") for h in hosts):
+                raise ConnectorError(f"store '{self.name}': hosted tenants must connect to Postgres by hostname")
+            for h in hosts:
+                try:
+                    self.guard.host(h, int(params.get("port") or 5432))
+                except BlockedAddress as exc:
+                    raise ConnectorError(f"store '{self.name}': {exc}") from exc
+        return psycopg.connect(dsn, connect_timeout=15)

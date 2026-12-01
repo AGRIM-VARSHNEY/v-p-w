@@ -96,7 +96,7 @@ def test_webhook_signed_requests(make_engine, cloud, monkeypatch):
     backend = FakeWebhookBackend()
     cloud.add("app.test", backend)
     engine, tenant = make_engine(
-        store("crm", "webhook", url="https://app.test/lethe", secret_env="WH",
+        store("crm", "webhook", url="https://app.test/lethe", signing_key_env="WH",
               capabilities=["delete", "verify", "discover", "delete_subject"])
     )
     backend.rows.update({"c1": "priya", "c2": "priya", "c3": "rahul"})
@@ -111,7 +111,7 @@ def test_webhook_wrong_secret_is_rejected(make_engine, cloud, monkeypatch):
     monkeypatch.setenv("WH", "not-the-secret")
     backend = FakeWebhookBackend()
     cloud.add("app.test", backend)
-    engine, tenant = make_engine(store("crm", "webhook", url="https://app.test/lethe", secret_env="WH"),
+    engine, tenant = make_engine(store("crm", "webhook", url="https://app.test/lethe", signing_key_env="WH"),
                                  max_attempts=1)
     backend.rows["c1"] = "priya"
     engine.track(tenant, "priya", "crm", ["c1"])

@@ -12,11 +12,14 @@ from __future__ import annotations
 import os
 from abc import ABC
 from enum import Enum
-from typing import ClassVar
+from typing import Callable, ClassVar
 
 import httpx
 
 from ..config import StoreConfig
+from ..netguard import OPEN, BlockedAddress, NetGuard
+
+SecretLookup = Callable[[str], "str | None"]
 
 
 class Capability(str, Enum):
@@ -46,10 +49,13 @@ class Connector(ABC):
     type: ClassVar[str] = "base"
     default_capabilities: ClassVar[frozenset[Capability]] = frozenset({Capability.DELETE})
 
-    def __init__(self, config: StoreConfig, transport: httpx.BaseTransport | None = None):
+    def __init__(self, config: StoreConfig, transport: httpx.BaseTransport | None = None,
+                 secrets: SecretLookup | None = None, guard: NetGuard = OPEN):
         self.config = config
         self.name = config.name
         self.transport = transport
+        self.secrets = secrets  # the tenant's encrypted secret store
+        self.guard = guard
 
     @property
     def capabilities(self) -> frozenset[Capability]:
@@ -67,11 +73,24 @@ class Connector(ABC):
         return value
 
     def secret(self, option: str = "api_key_env", required: bool = True) -> str | None:
-        """Secrets live in environment variables; the config names the variable."""
+        """Look up a secret the config refers to by name, never by value.
+
+        `<x>_secret: name` reads the tenant's encrypted secret store (hosted mode);
+        `<x>_env: VAR` reads an environment variable (config-file tenants only).
+        """
+        base = option[: -len("_env")] if option.endswith("_env") else option
+        vault_name = self.opt(f"{base}_secret")
+        if vault_name:
+            value = self.secrets(vault_name) if self.secrets else None
+            if not value and required:
+                raise ConnectorError(f"secret '{vault_name}' (for store '{self.name}') is not set")
+            return value
         env_name = self.opt(option)
         if not env_name:
             if required:
-                raise ConnectorError(f"store '{self.name}' needs option '{option}' naming an environment variable")
+                raise ConnectorError(
+                    f"store '{self.name}' needs '{base}_secret' (a stored secret) or '{option}' (an environment variable)"
+                )
             return None
         value = os.environ.get(env_name)
         if not value and required:
@@ -112,8 +131,9 @@ class HTTPConnector(Connector):
 
     timeout: float = 30.0
 
-    def __init__(self, config: StoreConfig, transport: httpx.BaseTransport | None = None):
-        super().__init__(config, transport)
+    def __init__(self, config: StoreConfig, transport: httpx.BaseTransport | None = None,
+                 secrets: SecretLookup | None = None, guard: NetGuard = OPEN):
+        super().__init__(config, transport, secrets, guard)
         self._client: httpx.Client | None = None
 
     def base_url(self) -> str:
@@ -133,6 +153,10 @@ class HTTPConnector(Connector):
     @property
     def client(self) -> httpx.Client:
         if self._client is None:
+            try:
+                self.guard.url(self.base_url())
+            except BlockedAddress as exc:
+                raise ConnectorError(f"store '{self.name}': {exc}") from exc
             self._client = httpx.Client(
                 base_url=self.base_url(),
                 headers=self.headers(),

@@ -1,0 +1,27 @@
+# Hosted (multi-customer) configuration. Secrets come from the environment:
+#   LETHE_DATABASE_URL  Postgres connection string (shared by API servers and workers)
+#   LETHE_MASTER_KEY    encrypts tenant secrets and in-flight subject ids  (lethe keygen-master)
+#   LETHE_ADMIN_KEY     protects /admin (creating tenants and API keys)
+# Tenants are created with the admin API, not listed here.
+
+signing_key_path: /data/lethe_signing_key.pem   # back this up: every receipt is signed with it
+issuer: your-company-name
+
+jobs:
+  run_worker: false            # run `lethe worker` as separate processes instead
+  max_attempts: 5
+  retry_backoff_seconds: [30, 120, 600, 1800, 7200]
+  verify_poll_seconds: 15
+  retention_interval_hours: 24
+
+hosted:
+  allow_private_network: false # keep false in production: tenants may only reach public https endpoints
+  allow_http: false
+  max_stores_per_tenant: 50
+
+# smtp:                        # for email alerts
+#   host: smtp.example.com
+#   port: 587
+#   from_addr: lethe@example.com
+#   username_env: SMTP_USERNAME
+#   password_env: SMTP_PASSWORD

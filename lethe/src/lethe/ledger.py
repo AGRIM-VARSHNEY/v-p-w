@@ -266,6 +266,79 @@ class Ledger:
         rows = self.db.fetchall("SELECT body FROM receipts WHERE tenant_id = ? ORDER BY seq", (tenant_id,))
         return [json.loads(r["body"]) for r in rows]
 
+    # hosted tenants --------------------------------------------------------
+
+    def insert_tenant(self, tenant_id: str, name: str | None, config: dict) -> bool:
+        return self.db.execute(
+            "INSERT INTO tenants (id, name, config, created_at, disabled) VALUES (?, ?, ?, ?, 0)"
+            " ON CONFLICT (id) DO NOTHING",
+            (tenant_id, name, json.dumps(config), now()),
+        ) == 1
+
+    def get_tenant_row(self, tenant_id: str) -> dict | None:
+        return self.db.fetchone("SELECT * FROM tenants WHERE id = ?", (tenant_id,))
+
+    def list_tenant_rows(self) -> list[dict]:
+        return self.db.fetchall("SELECT * FROM tenants ORDER BY created_at")
+
+    def update_tenant(self, tenant_id: str, *, name: str | None = None, config: dict | None = None,
+                      disabled: bool | None = None) -> None:
+        if name is not None:
+            self.db.execute("UPDATE tenants SET name = ? WHERE id = ?", (name, tenant_id))
+        if config is not None:
+            self.db.execute("UPDATE tenants SET config = ? WHERE id = ?", (json.dumps(config), tenant_id))
+        if disabled is not None:
+            self.db.execute("UPDATE tenants SET disabled = ? WHERE id = ?", (1 if disabled else 0, tenant_id))
+
+    def insert_api_key(self, key_hash: str, tenant_id: str, prefix: str, label: str | None) -> None:
+        self.db.execute(
+            "INSERT INTO api_keys (key_hash, tenant_id, label, prefix, created_at) VALUES (?, ?, ?, ?, ?)",
+            (key_hash, tenant_id, label, prefix, now()),
+        )
+
+    def tenant_for_key_hash(self, key_hash: str) -> str | None:
+        row = self.db.fetchone(
+            "SELECT k.tenant_id FROM api_keys k JOIN tenants t ON t.id = k.tenant_id"
+            " WHERE k.key_hash = ? AND k.revoked_at IS NULL AND t.disabled = 0",
+            (key_hash,),
+        )
+        return row["tenant_id"] if row else None
+
+    def list_api_keys(self, tenant_id: str) -> list[dict]:
+        return self.db.fetchall(
+            "SELECT prefix, label, created_at, revoked_at FROM api_keys WHERE tenant_id = ? ORDER BY created_at",
+            (tenant_id,),
+        )
+
+    def revoke_api_key(self, tenant_id: str, prefix: str) -> int:
+        return self.db.execute(
+            "UPDATE api_keys SET revoked_at = ? WHERE tenant_id = ? AND prefix = ? AND revoked_at IS NULL",
+            (now(), tenant_id, prefix),
+        )
+
+    def put_secret(self, tenant_id: str, name: str, value_enc: str) -> None:
+        self.db.execute(
+            "INSERT INTO secrets (tenant_id, name, value_enc, updated_at) VALUES (?, ?, ?, ?)"
+            " ON CONFLICT (tenant_id, name) DO UPDATE SET value_enc = excluded.value_enc, updated_at = excluded.updated_at",
+            (tenant_id, name, value_enc, now()),
+        )
+
+    def get_secret(self, tenant_id: str, name: str) -> str | None:
+        row = self.db.fetchone("SELECT value_enc FROM secrets WHERE tenant_id = ? AND name = ?", (tenant_id, name))
+        return row["value_enc"] if row else None
+
+    def list_secrets(self, tenant_id: str) -> list[dict]:
+        return self.db.fetchall("SELECT name, updated_at FROM secrets WHERE tenant_id = ? ORDER BY name", (tenant_id,))
+
+    def delete_secret(self, tenant_id: str, name: str) -> int:
+        return self.db.execute("DELETE FROM secrets WHERE tenant_id = ? AND name = ?", (tenant_id, name))
+
+    def secrets_version(self, tenant_id: str) -> float:
+        row = self.db.fetchone(
+            "SELECT MAX(updated_at) AS v, COUNT(*) AS n FROM secrets WHERE tenant_id = ?", (tenant_id,)
+        )
+        return float(row["v"] or 0) + float(row["n"] or 0) / 1e6 if row else 0.0
+
     # key/value --------------------------------------------------------------
 
     def kv_get(self, key: str) -> str | None:
