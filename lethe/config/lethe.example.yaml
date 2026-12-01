@@ -1,0 +1,85 @@
+# Lethe reference configuration: every connector type, with its options.
+# Secrets are never written here: options ending in _env name an environment variable.
+#
+#   lethe serve --config config/lethe.yaml
+
+database_path: lethe.db
+signing_key_path: lethe_signing_key.pem   # created on first run; back it up, receipts are signed with it
+issuer: your-company-name                 # appears on every receipt
+
+tenants:
+  - id: acme-ai
+    api_keys: ["change-me-long-random-key"]
+    stores:
+      # --- vector databases --------------------------------------------------
+      - name: doc-embeddings
+        type: qdrant
+        description: RAG chunks of user-uploaded documents
+        url: https://your-cluster.qdrant.io:6333
+        collection: documents
+        api_key_env: QDRANT_API_KEY
+        subject_field: user_id          # payload key holding the user id: enables finding untracked copies
+
+      - name: chat-embeddings
+        type: pinecone
+        url: https://your-index-abc123.svc.us-east-1.pinecone.io   # the index host
+        namespace: prod
+        api_key_env: PINECONE_API_KEY
+        id_prefix: "{subject_id}#"      # if vector ids start with the user id, untracked copies can be found
+        verify_attempts: 5              # serverless deletes are eventually consistent
+        verify_delay_seconds: 3
+
+      - name: pgvector-chunks
+        type: postgres                  # also any Postgres table, e.g. on Supabase (pip install lethe[postgres])
+        dsn_env: DATABASE_URL
+        table: public.document_chunks
+        id_column: id
+        subject_column: user_id
+
+      # --- AI memory, traces, provider storage --------------------------------
+      - name: user-memory
+        type: mem0
+        api_key_env: MEM0_API_KEY
+
+      - name: llm-traces
+        type: langfuse
+        url: https://cloud.langfuse.com
+        public_key_env: LANGFUSE_PUBLIC_KEY
+        secret_key_env: LANGFUSE_SECRET_KEY
+        retention_days: 30              # the retention job deletes traces older than this
+        verify_attempts: 5
+        verify_delay_seconds: 5
+
+      - name: openai-uploads
+        type: openai_files
+        api_key_env: OPENAI_API_KEY
+        vector_store_id: vs_abc123      # optional: also remove the file from this vector store
+
+      # --- your own systems --------------------------------------------------
+      - name: chat-messages
+        type: sqlite
+        path: app.db
+        table: messages
+        subject_column: user_id
+
+      - name: crm
+        type: webhook                   # you implement /delete, /verify (and optionally /discover) in your backend
+        url: https://api.your-app.com/internal/lethe
+        secret_env: LETHE_WEBHOOK_SECRET
+        capabilities: [delete, verify, discover]
+
+      # --- places that can't be deleted on request: listed honestly on receipts -----
+      - name: nightly-backups
+        type: manual
+        note: database backups rotate out after 35 days
+        expires_after_days: 35
+
+      - name: openai-abuse-logs
+        type: manual
+        note: OpenAI may keep API inputs and outputs for up to 30 days for abuse monitoring
+        expires_after_days: 30
+
+      - name: support-model-v3
+        type: manual
+        applies_to: tracked             # only listed on receipts for users whose data was used
+        note: fine-tuned model v3 was trained on these conversations and can't unlearn them

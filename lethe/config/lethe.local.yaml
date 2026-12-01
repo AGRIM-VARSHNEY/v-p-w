@@ -1,0 +1,24 @@
+# Runs locally with no external services: a SQLite table, an in-memory store and a manual store.
+#   lethe serve --config config/lethe.local.yaml
+
+database_path: lethe-local.db
+signing_key_path: lethe-local-key.pem
+issuer: lethe-local-demo
+
+tenants:
+  - id: demo
+    api_keys: ["demo-key"]
+    stores:
+      - name: chat-messages
+        type: sqlite
+        path: demo-app.db
+        table: messages
+        subject_column: user_id
+        verify_attempts: 1
+      - name: scratch-vectors
+        type: memory
+        verify_attempts: 1
+      - name: nightly-backups
+        type: manual
+        note: database backups rotate out after 35 days
+        expires_after_days: 35
