@@ -1,63 +1,94 @@
-"""The ledger: where each subject's data was written, plus deletion jobs and receipts.
+"""The ledger: where each subject's data was written, plus jobs, receipts and tenants.
 
 Rows hold a pseudonymous subject reference and the record's id in its store,
-never the data itself.
-
-TODO(prod): Postgres for the hosted version.
+never the data itself. Runs on SQLite or Postgres (see db.py).
 """
 
 from __future__ import annotations
 
 import json
-import sqlite3
-import threading
 from collections import defaultdict
 from dataclasses import dataclass
 
+from .db import Database
 from .util import now
 
-_SCHEMA = """
-CREATE TABLE IF NOT EXISTS records (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    tenant_id TEXT NOT NULL,
-    subject_ref TEXT NOT NULL,
-    store TEXT NOT NULL,
-    record_id TEXT NOT NULL,
-    kind TEXT,
-    created_at REAL NOT NULL,
-    expires_at REAL,
-    deleted_at REAL,
-    deletion_job TEXT,
-    UNIQUE (tenant_id, store, record_id)
-);
-CREATE INDEX IF NOT EXISTS records_subject ON records (tenant_id, subject_ref);
-CREATE INDEX IF NOT EXISTS records_expiry ON records (tenant_id, expires_at);
+_SCHEMA = [
+    """
+    CREATE TABLE IF NOT EXISTS records (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        tenant_id TEXT NOT NULL,
+        subject_ref TEXT NOT NULL,
+        store TEXT NOT NULL,
+        record_id TEXT NOT NULL,
+        kind TEXT,
+        created_at DOUBLE PRECISION NOT NULL,
+        expires_at DOUBLE PRECISION,
+        deleted_at DOUBLE PRECISION,
+        deletion_job TEXT,
+        UNIQUE (tenant_id, store, record_id)
+    )""",
+    "CREATE INDEX IF NOT EXISTS records_subject ON records (tenant_id, subject_ref)",
+    "CREATE INDEX IF NOT EXISTS records_expiry ON records (tenant_id, expires_at)",
+    """
+    CREATE TABLE IF NOT EXISTS jobs (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        subject_ref TEXT,
+        status TEXT NOT NULL,
+        created_at DOUBLE PRECISION NOT NULL,
+        completed_at DOUBLE PRECISION,
+        requested_by TEXT,
+        reason TEXT,
+        result TEXT NOT NULL,
+        next_run_at DOUBLE PRECISION,
+        claimed_at DOUBLE PRECISION,
+        subject_enc TEXT
+    )""",
+    "CREATE INDEX IF NOT EXISTS jobs_tenant ON jobs (tenant_id, created_at)",
+    "CREATE INDEX IF NOT EXISTS jobs_due ON jobs (status, next_run_at)",
+    """
+    CREATE TABLE IF NOT EXISTS receipts (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        job_id TEXT NOT NULL,
+        seq INTEGER NOT NULL,
+        hash TEXT NOT NULL,
+        body TEXT NOT NULL,
+        created_at DOUBLE PRECISION NOT NULL,
+        UNIQUE (tenant_id, seq)
+    )""",
+    "CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
+    # Hosted mode: tenants, their API keys (hashed), stores and secrets (encrypted).
+    """
+    CREATE TABLE IF NOT EXISTS tenants (
+        id TEXT PRIMARY KEY,
+        name TEXT,
+        config TEXT NOT NULL,
+        created_at DOUBLE PRECISION NOT NULL,
+        disabled INTEGER NOT NULL DEFAULT 0
+    )""",
+    """
+    CREATE TABLE IF NOT EXISTS api_keys (
+        key_hash TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        label TEXT,
+        prefix TEXT NOT NULL,
+        created_at DOUBLE PRECISION NOT NULL,
+        revoked_at DOUBLE PRECISION
+    )""",
+    """
+    CREATE TABLE IF NOT EXISTS secrets (
+        tenant_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        value_enc TEXT NOT NULL,
+        updated_at DOUBLE PRECISION NOT NULL,
+        PRIMARY KEY (tenant_id, name)
+    )""",
+]
 
-CREATE TABLE IF NOT EXISTS jobs (
-    id TEXT PRIMARY KEY,
-    tenant_id TEXT NOT NULL,
-    kind TEXT NOT NULL,
-    subject_ref TEXT,
-    status TEXT NOT NULL,
-    created_at REAL NOT NULL,
-    completed_at REAL,
-    requested_by TEXT,
-    reason TEXT,
-    result TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS jobs_tenant ON jobs (tenant_id, created_at);
-
-CREATE TABLE IF NOT EXISTS receipts (
-    id TEXT PRIMARY KEY,
-    tenant_id TEXT NOT NULL,
-    job_id TEXT NOT NULL,
-    seq INTEGER NOT NULL,
-    hash TEXT NOT NULL,
-    body TEXT NOT NULL,
-    created_at REAL NOT NULL,
-    UNIQUE (tenant_id, seq)
-);
-"""
+PENDING_STATUSES = ("queued", "verifying", "retrying")
 
 
 @dataclass(frozen=True)
@@ -69,172 +100,180 @@ class Record:
     expires_at: float | None
 
 
+def _records(rows: list[dict]) -> dict[str, list[Record]]:
+    out: dict[str, list[Record]] = defaultdict(list)
+    for r in rows:
+        out[r["store"]].append(Record(r["store"], r["record_id"], r["kind"], r["created_at"], r["expires_at"]))
+    return dict(out)
+
+
 class Ledger:
-    def __init__(self, path: str = ":memory:"):
-        self._conn = sqlite3.connect(path, check_same_thread=False)
-        self._conn.row_factory = sqlite3.Row
-        self._lock = threading.Lock()
-        with self._lock:
-            if path != ":memory:":
-                self._conn.execute("PRAGMA journal_mode=WAL")
-            self._conn.executescript(_SCHEMA)
-            self._conn.commit()
+    def __init__(self, target: str = ":memory:"):
+        self.db = Database(target)
+        self.db.script(_SCHEMA)
+        # Databases created by v0.1 lack the queue columns.
+        existing = self.db.columns("jobs")
+        for col, typ in (("next_run_at", "DOUBLE PRECISION"), ("claimed_at", "DOUBLE PRECISION"),
+                         ("subject_enc", "TEXT")):
+            if col not in existing:
+                self.db.execute(f"ALTER TABLE jobs ADD COLUMN {col} {typ}")
 
     def close(self) -> None:
-        with self._lock:
-            self._conn.close()
+        self.db.close()
 
     # records --------------------------------------------------------------
 
-    def track(
-        self,
-        tenant_id: str,
-        subject_ref: str,
-        store: str,
-        record_ids: list[str],
-        kind: str | None = None,
-        expires_at: float | None = None,
-    ) -> int:
+    def track(self, tenant_id: str, subject_ref: str, store: str, record_ids: list[str],
+              kind: str | None = None, expires_at: float | None = None) -> int:
         ts = now()
-        rows = [(tenant_id, subject_ref, store, rid, kind, ts, expires_at) for rid in record_ids]
-        with self._lock:
-            # A record id that is written again (re-embedded, re-uploaded) is
-            # active again and belongs to whoever wrote it last.
-            self._conn.executemany(
-                """
-                INSERT INTO records (tenant_id, subject_ref, store, record_id, kind, created_at, expires_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT (tenant_id, store, record_id) DO UPDATE SET
-                    subject_ref = excluded.subject_ref,
-                    kind = excluded.kind,
-                    created_at = excluded.created_at,
-                    expires_at = excluded.expires_at,
-                    deleted_at = NULL,
-                    deletion_job = NULL
-                """,
-                rows,
-            )
-            self._conn.commit()
-        return len(rows)
+        # A record id written again (re-embedded, re-uploaded) is active again
+        # and belongs to whoever wrote it last.
+        self.db.executemany(
+            """
+            INSERT INTO records (tenant_id, subject_ref, store, record_id, kind, created_at, expires_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT (tenant_id, store, record_id) DO UPDATE SET
+                subject_ref = excluded.subject_ref, kind = excluded.kind, created_at = excluded.created_at,
+                expires_at = excluded.expires_at, deleted_at = NULL, deletion_job = NULL
+            """,
+            [(tenant_id, subject_ref, store, rid, kind, ts, expires_at) for rid in record_ids],
+        )
+        return len(record_ids)
 
     def active_records(self, tenant_id: str, subject_ref: str) -> dict[str, list[Record]]:
-        with self._lock:
-            rows = self._conn.execute(
-                "SELECT store, record_id, kind, created_at, expires_at FROM records"
-                " WHERE tenant_id = ? AND subject_ref = ? AND deleted_at IS NULL ORDER BY id",
-                (tenant_id, subject_ref),
-            ).fetchall()
-        out: dict[str, list[Record]] = defaultdict(list)
-        for r in rows:
-            out[r["store"]].append(Record(r["store"], r["record_id"], r["kind"], r["created_at"], r["expires_at"]))
-        return dict(out)
+        return _records(self.db.fetchall(
+            "SELECT store, record_id, kind, created_at, expires_at FROM records"
+            " WHERE tenant_id = ? AND subject_ref = ? AND deleted_at IS NULL ORDER BY id",
+            (tenant_id, subject_ref),
+        ))
 
     def expired_records(self, tenant_id: str, at: float) -> dict[str, list[Record]]:
-        with self._lock:
-            rows = self._conn.execute(
-                "SELECT store, record_id, kind, created_at, expires_at FROM records"
-                " WHERE tenant_id = ? AND deleted_at IS NULL AND expires_at IS NOT NULL AND expires_at <= ?",
-                (tenant_id, at),
-            ).fetchall()
-        out: dict[str, list[Record]] = defaultdict(list)
-        for r in rows:
-            out[r["store"]].append(Record(r["store"], r["record_id"], r["kind"], r["created_at"], r["expires_at"]))
-        return dict(out)
+        return _records(self.db.fetchall(
+            "SELECT store, record_id, kind, created_at, expires_at FROM records"
+            " WHERE tenant_id = ? AND deleted_at IS NULL AND expires_at IS NOT NULL AND expires_at <= ? ORDER BY id",
+            (tenant_id, at),
+        ))
 
     def mark_deleted(self, tenant_id: str, store: str, record_ids: list[str], job_id: str) -> None:
-        if not record_ids:
-            return
         ts = now()
-        with self._lock:
-            self._conn.executemany(
-                "UPDATE records SET deleted_at = ?, deletion_job = ? WHERE tenant_id = ? AND store = ? AND record_id = ?",
-                [(ts, job_id, tenant_id, store, rid) for rid in record_ids],
-            )
-            self._conn.commit()
+        self.db.executemany(
+            "UPDATE records SET deleted_at = ?, deletion_job = ? WHERE tenant_id = ? AND store = ? AND record_id = ?"
+            " AND deleted_at IS NULL",
+            [(ts, job_id, tenant_id, store, rid) for rid in record_ids],
+        )
 
     def store_stats(self, tenant_id: str) -> dict[str, dict]:
-        t = now()
-        with self._lock:
-            rows = self._conn.execute(
-                """
-                SELECT store,
-                       SUM(deleted_at IS NULL) AS active,
-                       SUM(deleted_at IS NOT NULL) AS deleted,
-                       SUM(deleted_at IS NULL AND expires_at IS NOT NULL AND expires_at <= ?) AS overdue,
-                       MIN(CASE WHEN deleted_at IS NULL THEN created_at END) AS oldest_active,
-                       MAX(created_at) AS last_tracked
-                FROM records WHERE tenant_id = ? GROUP BY store
-                """,
-                (t, tenant_id),
-            ).fetchall()
-        return {r["store"]: dict(r) for r in rows}
+        rows = self.db.fetchall(
+            """
+            SELECT store,
+                   SUM(CASE WHEN deleted_at IS NULL THEN 1 ELSE 0 END) AS active,
+                   SUM(CASE WHEN deleted_at IS NOT NULL THEN 1 ELSE 0 END) AS deleted,
+                   SUM(CASE WHEN deleted_at IS NULL AND expires_at IS NOT NULL AND expires_at <= ? THEN 1 ELSE 0 END)
+                       AS overdue,
+                   MIN(CASE WHEN deleted_at IS NULL THEN created_at END) AS oldest_active,
+                   MAX(created_at) AS last_tracked
+            FROM records WHERE tenant_id = ? GROUP BY store
+            """,
+            (now(), tenant_id),
+        )
+        return {r["store"]: r for r in rows}
 
     # jobs -----------------------------------------------------------------
 
-    def save_job(self, job: dict) -> None:
-        with self._lock:
-            self._conn.execute(
-                """
-                INSERT OR REPLACE INTO jobs (id, tenant_id, kind, subject_ref, status, created_at, completed_at,
-                                             requested_by, reason, result)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    job["id"],
-                    job["tenant_id"],
-                    job["kind"],
-                    job.get("subject_ref"),
-                    job["status"],
-                    job["created_at"],
-                    job.get("completed_at"),
-                    job.get("requested_by"),
-                    job.get("reason"),
-                    json.dumps(job),
-                ),
-            )
-            self._conn.commit()
+    def save_job(self, job: dict, *, next_run_at: float | None = None, subject_enc: str | None = None) -> None:
+        """Insert or update a job. `subject_enc` is only written on insert; see clear_subject."""
+        self.db.execute(
+            """
+            INSERT INTO jobs (id, tenant_id, kind, subject_ref, status, created_at, completed_at, requested_by,
+                              reason, result, next_run_at, claimed_at, subject_enc)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)
+            ON CONFLICT (id) DO UPDATE SET
+                status = excluded.status, completed_at = excluded.completed_at, result = excluded.result,
+                next_run_at = excluded.next_run_at, claimed_at = NULL
+            """,
+            (job["id"], job["tenant_id"], job["kind"], job.get("subject_ref"), job["status"], job["created_at"],
+             job.get("completed_at"), job.get("requested_by"), job.get("reason"), json.dumps(job), next_run_at,
+             subject_enc),
+        )
 
     def get_job(self, tenant_id: str, job_id: str) -> dict | None:
-        with self._lock:
-            row = self._conn.execute(
-                "SELECT result FROM jobs WHERE tenant_id = ? AND id = ?", (tenant_id, job_id)
-            ).fetchone()
+        row = self.db.fetchone("SELECT result FROM jobs WHERE tenant_id = ? AND id = ?", (tenant_id, job_id))
         return json.loads(row["result"]) if row else None
 
-    def list_jobs(self, tenant_id: str, limit: int = 50) -> list[dict]:
-        with self._lock:
-            rows = self._conn.execute(
-                "SELECT result FROM jobs WHERE tenant_id = ? ORDER BY created_at DESC LIMIT ?", (tenant_id, limit)
-            ).fetchall()
+    def list_jobs(self, tenant_id: str, limit: int = 50, kind: str | None = None) -> list[dict]:
+        sql = "SELECT result FROM jobs WHERE tenant_id = ?"
+        args: list = [tenant_id]
+        if kind:
+            sql += " AND kind = ?"
+            args.append(kind)
+        rows = self.db.fetchall(sql + " ORDER BY created_at DESC LIMIT ?", (*args, limit))
         return [json.loads(r["result"]) for r in rows]
+
+    def due_jobs(self, at: float, limit: int = 20) -> list[dict]:
+        return self.db.fetchall(
+            "SELECT id, tenant_id, status FROM jobs WHERE status IN (?, ?, ?) AND next_run_at <= ?"
+            " ORDER BY next_run_at LIMIT ?",
+            (*PENDING_STATUSES, at, limit),
+        )
+
+    def claim(self, job_id: str, expected_status: str) -> bool:
+        """Atomically take a job, so two workers never run the same one."""
+        return self.db.execute(
+            "UPDATE jobs SET status = 'running', claimed_at = ? WHERE id = ? AND status = ?",
+            (now(), job_id, expected_status),
+        ) == 1
+
+    def release(self, job_id: str, status: str, next_run_at: float) -> None:
+        self.db.execute(
+            "UPDATE jobs SET status = ?, claimed_at = NULL, next_run_at = ? WHERE id = ?",
+            (status, next_run_at, job_id),
+        )
+
+    def requeue_stale(self, older_than: float, due_at: float | None = None) -> int:
+        """Jobs left 'running' by a crashed worker go back in the queue, due immediately."""
+        return self.db.execute(
+            "UPDATE jobs SET status = 'retrying', claimed_at = NULL, next_run_at = ?"
+            " WHERE status = 'running' AND claimed_at < ?",
+            (due_at if due_at is not None else now(), older_than),
+        )
+
+    def subject_enc(self, job_id: str) -> str | None:
+        row = self.db.fetchone("SELECT subject_enc FROM jobs WHERE id = ?", (job_id,))
+        return row["subject_enc"] if row else None
+
+    def clear_subject(self, job_id: str) -> None:
+        self.db.execute("UPDATE jobs SET subject_enc = NULL WHERE id = ?", (job_id,))
 
     # receipts -------------------------------------------------------------
 
     def last_receipt(self, tenant_id: str) -> tuple[int, str] | None:
-        with self._lock:
-            row = self._conn.execute(
-                "SELECT seq, hash FROM receipts WHERE tenant_id = ? ORDER BY seq DESC LIMIT 1", (tenant_id,)
-            ).fetchone()
+        row = self.db.fetchone(
+            "SELECT seq, hash FROM receipts WHERE tenant_id = ? ORDER BY seq DESC LIMIT 1", (tenant_id,)
+        )
         return (row["seq"], row["hash"]) if row else None
 
     def save_receipt(self, tenant_id: str, job_id: str, seq: int, receipt_hash: str, receipt: dict) -> None:
-        with self._lock:
-            self._conn.execute(
-                "INSERT INTO receipts (id, tenant_id, job_id, seq, hash, body, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (receipt["receipt_id"], tenant_id, job_id, seq, receipt_hash, json.dumps(receipt), now()),
-            )
-            self._conn.commit()
+        self.db.execute(
+            "INSERT INTO receipts (id, tenant_id, job_id, seq, hash, body, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (receipt["receipt_id"], tenant_id, job_id, seq, receipt_hash, json.dumps(receipt), now()),
+        )
 
     def receipt_for_job(self, tenant_id: str, job_id: str) -> dict | None:
-        with self._lock:
-            row = self._conn.execute(
-                "SELECT body FROM receipts WHERE tenant_id = ? AND job_id = ?", (tenant_id, job_id)
-            ).fetchone()
+        row = self.db.fetchone("SELECT body FROM receipts WHERE tenant_id = ? AND job_id = ?", (tenant_id, job_id))
         return json.loads(row["body"]) if row else None
 
     def receipts(self, tenant_id: str) -> list[dict]:
-        with self._lock:
-            rows = self._conn.execute(
-                "SELECT body FROM receipts WHERE tenant_id = ? ORDER BY seq", (tenant_id,)
-            ).fetchall()
+        rows = self.db.fetchall("SELECT body FROM receipts WHERE tenant_id = ? ORDER BY seq", (tenant_id,))
         return [json.loads(r["body"]) for r in rows]
+
+    # key/value --------------------------------------------------------------
+
+    def kv_get(self, key: str) -> str | None:
+        row = self.db.fetchone("SELECT value FROM kv WHERE key = ?", (key,))
+        return row["value"] if row else None
+
+    def kv_set(self, key: str, value: str) -> None:
+        self.db.execute(
+            "INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+            (key, value),
+        )

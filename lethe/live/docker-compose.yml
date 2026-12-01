@@ -1,0 +1,94 @@
+# Real services for Lethe's live tests (tests/live). Start with:
+#   docker compose -f live/docker-compose.yml up -d
+#   live/bootstrap.sh        # waits for services, creates the Langfuse storage bucket
+#   source live/env.sh && .venv/bin/pytest tests/live
+# Everything here is local and throwaway; the credentials are test-only.
+
+x-langfuse-env: &langfuse-env
+  DATABASE_URL: postgresql://postgres:postgres@langfuse-db:5432/postgres
+  SALT: lethe-live-salt
+  ENCRYPTION_KEY: 9c1f6e0b3a2d4c5e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b7c6d5e
+  TELEMETRY_ENABLED: "false"
+  CLICKHOUSE_MIGRATION_URL: clickhouse://clickhouse:9000
+  CLICKHOUSE_URL: http://clickhouse:8123
+  CLICKHOUSE_USER: clickhouse
+  CLICKHOUSE_PASSWORD: clickhouse
+  CLICKHOUSE_CLUSTER_ENABLED: "false"
+  LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+  LANGFUSE_S3_EVENT_UPLOAD_REGION: us-east-1
+  LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: lethe
+  LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: lethe-secret
+  LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://s3:8333
+  LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+  LANGFUSE_S3_EVENT_UPLOAD_PREFIX: events/
+  LANGFUSE_S3_MEDIA_UPLOAD_BUCKET: langfuse
+  LANGFUSE_S3_MEDIA_UPLOAD_REGION: us-east-1
+  LANGFUSE_S3_MEDIA_UPLOAD_ACCESS_KEY_ID: lethe
+  LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY: lethe-secret
+  LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: http://s3:8333
+  LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE: "true"
+  LANGFUSE_S3_MEDIA_UPLOAD_PREFIX: media/
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  REDIS_AUTH: lethe-redis
+  REDIS_TLS_ENABLED: "false"
+
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.15.5
+    ports: ["6333:6333"]
+
+  pgvector:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_PASSWORD: lethe
+    ports: ["5432:5432"]
+
+  langfuse-web:
+    image: langfuse/langfuse:3
+    depends_on: [langfuse-db, clickhouse, redis, s3]
+    ports: ["3000:3000"]
+    environment:
+      <<: *langfuse-env
+      NEXTAUTH_URL: http://localhost:3000
+      NEXTAUTH_SECRET: lethe-live-nextauth
+      LANGFUSE_INIT_ORG_ID: lethe-org
+      LANGFUSE_INIT_ORG_NAME: Lethe
+      LANGFUSE_INIT_PROJECT_ID: lethe-project
+      LANGFUSE_INIT_PROJECT_NAME: lethe-live
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: pk-lf-lethe-live
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: sk-lf-lethe-live
+      LANGFUSE_INIT_USER_EMAIL: admin@example.com
+      LANGFUSE_INIT_USER_NAME: admin
+      LANGFUSE_INIT_USER_PASSWORD: lethe-live-password
+
+  langfuse-worker:
+    image: langfuse/langfuse-worker:3
+    depends_on: [langfuse-db, clickhouse, redis, s3]
+    environment:
+      <<: *langfuse-env
+
+  langfuse-db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: postgres
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.12
+    user: "101:101"
+    environment:
+      CLICKHOUSE_DB: default
+      CLICKHOUSE_USER: clickhouse
+      CLICKHOUSE_PASSWORD: clickhouse
+
+  redis:
+    image: redis:7
+    command: ["redis-server", "--requirepass", "lethe-redis"]
+
+  # S3-compatible storage for Langfuse event files (MinIO no longer ships free images).
+  s3:
+    image: chrislusf/seaweedfs:latest
+    command: ["server", "-s3", "-dir=/data"]
+    ports: ["8333:8333"]

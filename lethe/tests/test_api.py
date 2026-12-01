@@ -7,6 +7,7 @@ from lethe.app import create_app
 from lethe.client import LetheClient
 from lethe.config import Settings, TenantConfig
 from lethe.connectors import memory_store
+from lethe.crypto import SecretBox
 
 from .conftest import store
 
@@ -18,7 +19,8 @@ def api(signer):
     tenant = TenantConfig(id="acme", api_keys=[KEY], stores=[store("vectors"), store("traces", retention_days=30),
                                                              store("backups", "manual", note="rotates in 35 days",
                                                                    expires_after_days=35)])
-    app = create_app(Settings(database_path=":memory:", tenants=[tenant]), signer=signer, sleep=lambda s: None)
+    app = create_app(Settings(database_path=":memory:", tenants=[tenant]), signer=signer, sleep=lambda s: None,
+                     box=SecretBox.generate(), start_worker=False)
     with TestClient(app) as client:
         yield client
 

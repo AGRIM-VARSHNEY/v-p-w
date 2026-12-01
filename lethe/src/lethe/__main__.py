@@ -1,4 +1,4 @@
-"""Command line: lethe serve | demo | keygen | verify-receipt | coverage | delete."""
+"""Command line: lethe serve | worker | demo | keygen | verify-receipt | coverage | delete."""
 
 from __future__ import annotations
 
@@ -47,18 +47,49 @@ def _verify_receipt(args):
     sys.exit(0 if ok else 1)
 
 
-def _engine(args):
+def _build_engine(config_path):
     from .config import load_settings
+    from .crypto import SecretBox
     from .engine import Lethe
     from .ledger import Ledger
+    from .notify import Notifier
     from .receipts import Signer
 
-    settings = load_settings(args.config)
+    settings = load_settings(config_path)
+    engine = Lethe(settings, Ledger(settings.database_target), Signer.load_or_create(settings.signing_key_path),
+                   box=SecretBox.load_or_create(settings.master_key_path), notifier=Notifier(settings))
+    return settings, engine
+
+
+def _engine(args):
+    settings, engine = _build_engine(args.config)
     tenant = settings.tenant_by_id(args.tenant)
     if tenant is None:
         sys.exit(f"no tenant '{args.tenant}' in the config")
-    ledger = Ledger(settings.database_path)
-    return Lethe(settings, ledger, Signer.load_or_create(settings.signing_key_path)), tenant
+    return engine, tenant
+
+
+def _worker(args):
+    import logging
+    import time
+
+    from .worker import Worker
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    settings, engine = _build_engine(args.config)
+    worker = Worker(engine, lambda: [t.id for t in settings.tenants])
+    if args.once:
+        out = worker.run_once()
+        print(json.dumps({"jobs": [(j["id"], j["status"]) for j in out["jobs"]],
+                          "retention_runs": len(out["retention"]), "requeued": out["requeued"]}, indent=2))
+        return
+    print("lethe worker running; Ctrl-C to stop")
+    worker.start()
+    try:
+        while True:
+            time.sleep(3600)
+    except KeyboardInterrupt:
+        worker.stop()
 
 
 def _coverage(args):
@@ -84,6 +115,11 @@ def main(argv: list[str] | None = None) -> None:
 
     p = sub.add_parser("demo", help="walk through a full deletion with in-memory stores")
     p.set_defaults(func=_demo)
+
+    p = sub.add_parser("worker", help="run the background job worker on its own (e.g. next to several API servers)")
+    p.add_argument("--config")
+    p.add_argument("--once", action="store_true", help="process due jobs once and exit (e.g. from cron)")
+    p.set_defaults(func=_worker)
 
     p = sub.add_parser("keygen", help="create a receipt-signing key pair")
     p.add_argument("--out", default="lethe_signing_key.pem")

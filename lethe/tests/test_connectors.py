@@ -111,7 +111,8 @@ def test_webhook_wrong_secret_is_rejected(make_engine, cloud, monkeypatch):
     monkeypatch.setenv("WH", "not-the-secret")
     backend = FakeWebhookBackend()
     cloud.add("app.test", backend)
-    engine, tenant = make_engine(store("crm", "webhook", url="https://app.test/lethe", secret_env="WH"))
+    engine, tenant = make_engine(store("crm", "webhook", url="https://app.test/lethe", secret_env="WH"),
+                                 max_attempts=1)
     backend.rows["c1"] = "priya"
     engine.track(tenant, "priya", "crm", ["c1"])
     job = engine.delete_subject(tenant, "priya")

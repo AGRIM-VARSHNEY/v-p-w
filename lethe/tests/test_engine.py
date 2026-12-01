@@ -78,7 +78,7 @@ def test_manual_stores_appear_as_exceptions(make_engine):
     assert {e["store"] for e in job["exceptions"]} == {"backups", "finetune"}
 
 
-def test_outage_gives_partial_then_retry_completes(make_engine, cloud, monkeypatch):
+def test_outage_is_retried_until_it_completes(make_engine, cloud, monkeypatch, clock):
     monkeypatch.setenv("PC_KEY", "pc-key")
     fake = FakePinecone()
     cloud.add("pc.test", fake)
@@ -89,16 +89,20 @@ def test_outage_gives_partial_then_retry_completes(make_engine, cloud, monkeypat
 
     cloud.fail_hosts.add("pc.test")
     job = engine.delete_subject(tenant, "priya")
-    assert job["status"] == "partial"
+    assert job["status"] == "retrying" and job["receipt_id"] is None  # not final: no receipt yet
     pc = next(s for s in job["stores"] if s["store"] == "pc")
     assert pc["status"] == "failed" and "503" in pc["errors"][0]
     assert "v1" in fake.vectors
     assert engine.subject_map(tenant, "priya")["total_tracked_records"] == 1  # still owed
 
     cloud.fail_hosts.clear()
-    job = engine.delete_subject(tenant, "priya")
-    assert job["status"] == "completed"
+    assert engine.run_due_jobs() == []  # backoff not over yet
+    clock.advance(31)
+    [job] = engine.run_due_jobs()
+    assert job["status"] == "completed" and job["attempts"] == 2
     assert fake.vectors == {}
+    vectors = next(s for s in job["stores"] if s["store"] == "vectors")
+    assert vectors["deleted"] == 1 and vectors.get("attempts") == 1  # done on pass 1, not re-run
 
 
 def test_eventual_consistency_is_retried(make_engine, cloud, monkeypatch):
@@ -114,8 +118,9 @@ def test_eventual_consistency_is_retried(make_engine, cloud, monkeypatch):
     assert job["status"] == "completed"
     assert engine.sleeps == [1.5, 1.5]
 
-    # With a single attempt, the lag shows up as "still present".
-    engine2, tenant2 = make_engine(store("pc", "pinecone", url="https://pc.test", api_key_env="PC_KEY"))
+    # With a single attempt and no retries, the lag shows up as "still present".
+    engine2, tenant2 = make_engine(store("pc", "pinecone", url="https://pc.test", api_key_env="PC_KEY"),
+                                   max_attempts=1)
     fake.vectors["v2"] = {}
     engine2.track(tenant2, "priya", "pc", ["v2"])
     job = engine2.delete_subject(tenant2, "priya")
@@ -139,22 +144,35 @@ def test_unverifiable_store_is_flagged(make_engine, cloud, monkeypatch):
     assert "can't be re-checked" in job["exceptions"][0]["reason"]
 
 
-def test_store_that_claims_deletion_but_keeps_data_is_caught(make_engine, cloud, monkeypatch):
+def test_store_that_claims_deletion_but_keeps_data_is_caught(make_engine, cloud, monkeypatch, clock, signer):
     monkeypatch.setenv("WH_SECRET", "whsec")
     backend = FakeWebhookBackend()
     backend.lie = True  # answers "deleted" but keeps the rows
     cloud.add("app.test", backend)
     engine, tenant = make_engine(
         store("crm", "webhook", url="https://app.test/lethe", secret_env="WH_SECRET",
-              capabilities=["delete", "verify", "discover"])
+              capabilities=["delete", "verify", "discover"]),
+        max_attempts=3, retry_backoff_seconds=[10, 100],
     )
     backend.rows.update({"c1": "priya", "c2": "priya"})
     engine.track(tenant, "priya", "crm", ["c1"])
     job = engine.delete_subject(tenant, "priya")
     s = job["stores"][0]
-    assert job["status"] == "partial"
+    assert job["status"] == "retrying"
     assert s["deleted"] == 2 and s["still_present"] == 2 and s["verified_gone"] == 0
+
+    # Retries follow the backoff schedule, then the job ends honestly as partial.
+    assert job["next_run_at"] == clock() + 10
+    clock.advance(10)
+    [job] = engine.run_due_jobs()
+    assert job["status"] == "retrying" and job["next_run_at"] == clock() + 100
+    clock.advance(100)
+    [job] = engine.run_due_jobs()
+    assert job["status"] == "partial" and job["attempts"] == 3
+    receipt = engine.ledger.receipt_for_job(tenant.id, job["id"])
+    assert receipt["status"] == "partial" and receipt["summary"]["records_still_present"] == 2
     assert engine.subject_map(tenant, "priya")["total_tracked_records"] == 1  # not marked as deleted
+    assert engine.ledger.subject_enc(job["id"]) is None  # subject id erased once final
 
 
 def test_tracking_into_unknown_store_rejected(make_engine):
@@ -164,7 +182,7 @@ def test_tracking_into_unknown_store_rejected(make_engine):
 
 
 def test_records_in_removed_store_are_reported(make_engine):
-    engine, tenant = make_engine(store("vectors"), store("old"))
+    engine, tenant = make_engine(store("vectors"), store("old"), max_attempts=1)
     seed(engine, tenant, "old", "priya", ["o1"])
     tenant.stores = [s for s in tenant.stores if s.name != "old"]
     job = engine.delete_subject(tenant, "priya")

@@ -25,12 +25,52 @@ class StoreConfig(BaseModel):
     # Tracked records older than this are deleted by the retention job.
     retention_days: float | None = None
     # Some stores (traces, serverless vector DBs) delete eventually, not
-    # instantly. Verification is retried this many times before giving up.
+    # instantly. Verification is first retried inline this many times...
     verify_attempts: int = 3
     verify_delay_seconds: float = 2.0
+    # ...then, if records are still visible, re-checked in the background for
+    # up to this long before the store counts as failed and the delete is retried.
+    # (A self-hosted Langfuse took ~105 s to apply a trace delete in testing.)
+    verify_window_seconds: float = 0
 
     def option(self, key: str, default: Any = None) -> Any:
         return (self.model_extra or {}).get(key, default)
+
+
+FINAL_STATUSES = ["completed", "completed_with_exceptions", "partial", "failed"]
+
+
+class NotifyConfig(BaseModel):
+    """Where to send alerts when a deletion job finishes."""
+
+    webhook_url: str | None = None
+    webhook_secret_env: str | None = None  # HMAC-signs the webhook body, like webhook stores
+    email_to: list[str] = Field(default_factory=list)
+    events: list[str] = Field(default_factory=lambda: list(FINAL_STATUSES))
+
+
+class SMTPSettings(BaseModel):
+    host: str
+    port: int = 587
+    from_addr: str
+    username_env: str | None = None
+    password_env: str | None = None
+    starttls: bool = True
+    use_ssl: bool = False
+    timeout_seconds: float = 20
+
+
+class JobSettings(BaseModel):
+    # Deletion passes per job before it is finalized as partial/failed.
+    max_attempts: int = 5
+    # Wait before pass 2, 3, ... (the last value repeats).
+    retry_backoff_seconds: list[float] = Field(default_factory=lambda: [30, 120, 600, 1800, 7200])
+    # How often stores in background verification are re-checked.
+    verify_poll_seconds: float = 15
+    worker_poll_seconds: float = 2
+    # Run the retention job for every tenant this often (None = only on request).
+    retention_interval_hours: float | None = 24
+    run_worker: bool = True
 
 
 class TenantConfig(BaseModel):
@@ -39,6 +79,7 @@ class TenantConfig(BaseModel):
     # TODO(prod): store only hashes of these.
     api_keys: list[str] = Field(default_factory=list)
     stores: list[StoreConfig] = Field(default_factory=list)
+    notify: NotifyConfig | None = None
 
     def store(self, name: str) -> StoreConfig | None:
         for s in self.stores:
@@ -49,10 +90,22 @@ class TenantConfig(BaseModel):
 
 class Settings(BaseModel):
     database_path: str = "lethe.db"
+    # Postgres for hosted / multi-worker setups, e.g. postgresql://user:pass@host/db.
+    # Overrides database_path. Can also come from LETHE_DATABASE_URL.
+    database_url: str | None = None
     # Ed25519 key that signs deletion receipts. Generated on first run if missing.
     signing_key_path: str = "lethe_signing_key.pem"
+    # Encrypts subject ids of queued jobs (and, in hosted mode, tenant secrets).
+    # Or set LETHE_MASTER_KEY. Generated on first run if missing.
+    master_key_path: str = "lethe_master.key"
     issuer: str = "lethe"
     tenants: list[TenantConfig] = Field(default_factory=list)
+    jobs: JobSettings = Field(default_factory=JobSettings)
+    smtp: SMTPSettings | None = None
+
+    @property
+    def database_target(self) -> str:
+        return self.database_url or os.environ.get("LETHE_DATABASE_URL") or self.database_path
 
     def tenant_by_key(self, key: str | None) -> TenantConfig | None:
         if not key:
